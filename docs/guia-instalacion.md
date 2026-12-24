@@ -1,0 +1,96 @@
+# Instalar VideoCloub 2.0.0
+
+Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 64 bits que tenga acceso a los vídeos. Para entrar en una biblioteca existente basta con [Web](https://app.videocloub.com/) o la [APK para Android](https://videocloub.com/docs/manual/#5-instalar-la-apk-de-android). El ZIP de Web está destinado a quien administra el portal.
+
+## Antes de instalar
+
+- Prepara FFmpeg y FFprobe para analizar y convertir vídeo. Comprueba en una terminal que `ffmpeg -version` y `ffprobe -version` muestran su versión.
+- Elige una carpeta de vídeos que pueda leer el usuario del servicio. Reserva el puerto local `18765` para Core. Si usas Android, conserva ese puerto.
+- Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.0](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.0). Si una suma difiere, interrumpe la instalación.
+- Esta guía parte de una instalación nueva. Conserva tus archivos y las copias anteriores por separado.
+
+## Windows x64
+
+1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/VideoCloub-Setup-2.0.0-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
+2. Compara los 64 caracteres del resultado con la fila del mismo nombre en `SHA256SUMS.txt`. El instalador carece de firma Authenticode y Windows puede mostrar un aviso de editor desconocido.
+3. Ejecuta el instalador y abre VideoCloub 2 desde Inicio. Comprueba el [panel local](http://127.0.0.1:18765/).
+
+```powershell
+Get-FileHash .\VideoCloub-Setup-2.0.0-windows-amd64.exe -Algorithm SHA256
+```
+
+Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/videocloub-2.0.0-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
+
+## Linux x64 y ARM64
+
+En Ubuntu, Debian o Raspberry Pi OS de 64 bits necesitas Bash y curl. El instalador detecta la arquitectura. En una carpeta vacía descarga y verifica el instalador antes de ejecutarlo.
+
+```bash
+base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0
+curl -fLO "$base/install-linux.sh"
+curl -fLO "$base/SHA256SUMS.txt"
+grep '  install-linux.sh$' SHA256SUMS.txt | sha256sum -c -
+```
+
+Si la verificación indica que el archivo es correcto, instala el servicio de usuario y comprueba su estado.
+
+```bash
+bash install-linux.sh --user --server --with-systemd --yes --version v2.0.0
+systemctl --user status videocloub-2.service
+```
+
+Para escritorio cambia `--server` por `--desktop`. Sin systemd usa `--no-systemd` y arranca con `~/.local/bin/videocloub-2 hogar`. Si has elegido un archivo comprimido, extrae el paquete completo y ejecuta `./videocloub hogar` desde su carpeta.
+
+## Probar la instalación
+
+Abre el [panel local](http://127.0.0.1:18765/) en el mismo ordenador. Si el servidor carece de pantalla y ya dispones de acceso SSH, puedes usar `ssh -L 18765:127.0.0.1:18765 usuario@equipo` sustituyendo la cuenta y el nombre del equipo. Mantén la sesión abierta mientras usas el panel en tu ordenador.
+
+Sigue el [manual para añadir vídeos](https://videocloub.com/docs/manual/#2-crear-la-biblioteca). Comprueba que puedes reproducir y reanudar un archivo. Para usar solo el panel local puedes terminar aquí.
+
+## Preparar la red de casa
+
+Reserva una IP privada para el servidor. Sustituye `192.168.1.30/24` por la dirección y el prefijo reales de su interfaz. Detén Core antes de configurar la red. Los ejemplos siguientes usan la instalación Linux de usuario. Para Windows portátil, cierra Core y sustituye `~/.local/bin/videocloub-2` por `.\videocloub.exe` en los comandos de VideoCloub.
+
+```bash
+systemctl --user stop videocloub-2.service
+~/.local/bin/videocloub-2 hogar --prepare --lan 192.168.1.30/24
+~/.local/bin/videocloub-2 hogar --public-key
+systemctl --user start videocloub-2.service
+```
+
+Dentro de la red, abre la dirección HTTPS del servidor, por ejemplo `https://192.168.1.30:18765/`. Verifica la huella del certificado en el servidor antes de confiar en él. Comprueba que `videocloub.local` resuelve a ese equipo desde la wifi. Evita publicar el panel de administración en Internet.
+
+## Registrar el hogar
+
+Para entrar por nombre desde el portal o la APK necesitas una ficha firmada. El registro es manual. Puedes seguir usando el panel local y HTTPS doméstico mientras lo preparas.
+
+1. Acuerda un alias con el editor mediante [Contacto](https://videocloub.com/contacto/). Comparte únicamente el alias, la clave pública obtenida en el paso anterior y el certificado público `data/secrets/lan.crt` del directorio de datos.
+2. Guarda en una carpeta la ficha del hogar y la interfaz firmada que recibas. Sustituye la ruta y el alias `salon` del ejemplo y ejecuta los comandos siguientes con la misma cuenta del servicio.
+3. Comprueba que la importación termina correctamente. En [Acceso desde la web](http://127.0.0.1:18765/#/ajustes?seccion=interop&acceso=web) crea una cuenta con ese alias y sigue el [manual de cuentas](https://videocloub.com/docs/manual/#4-crear-cuentas-y-proteger-perfiles).
+4. Prueba Web y Android en la wifi. Autoriza por separado cada dispositivo que quieras usar fuera. Si cambia la IP o el certificado, repite la preparación y solicita la ficha actualizada conservando la identidad original.
+
+```bash
+systemctl --user stop videocloub-2.service
+~/.local/bin/videocloub-2 hogar --android-dir /ruta/android-public --alias salon
+systemctl --user start videocloub-2.service
+```
+
+> El estado de usuario se guarda en `~/.local/share/videocloub-2.0`. Una instalación Linux de sistema utiliza su cuenta de servicio, la unidad `videocloub-2-server.service` y `--state-dir /var/lib/videocloub-2`. Nunca compartas `web-server.pem`, `lan.key`, la base de cuentas ni la carpeta de datos.
+
+## Copiar y recuperar la identidad
+
+Guarda primero la biblioteca y los ajustes desde el panel. Con Core detenido ejecuta el primer comando en el origen y guarda la contraseña por separado. El segundo comando se ejecuta únicamente en el destino, antes del primer inicio y sin una carpeta `data` existente. Sustituye las rutas por ubicaciones privadas.
+
+```bash
+~/.local/bin/videocloub-2 hogar --backup-identity /ruta/privada/hogar.vc
+```
+
+```bash
+~/.local/bin/videocloub-2 hogar --restore-identity /ruta/privada/hogar.vc
+```
+
+La copia de identidad cifra las cuentas, la identidad y los certificados. Guarda aparte los vídeos, plugins y credenciales de almacenamiento. Activa un solo servidor con esa identidad. Configura la dirección local, actualiza la ficha si cambia la huella y restaura la biblioteca. Revisa los perfiles y vuelve a autorizar cada dispositivo.
+
+## Actualizar o desinstalar
+
+Comprueba la versión y los archivos en [Descargas](https://videocloub.com/descargar/). Haz una copia antes de actualizar y verifica el acceso después de reiniciar. Para retirar el programa, cierra las instancias manuales y sigue la [guía de desinstalación](https://github.com/pericorl-tech/videocloub-release-2.0/blob/main/DESINSTALAR-VIDEO-CLOUB.md). Conserva los vídeos y las copias privadas.
