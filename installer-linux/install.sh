@@ -22,6 +22,8 @@ set -euo pipefail
 REPO="${VIDEOCLOUB_RELEASE_REPO:-pericorl-tech/videocloub-release-2.0}"
 VERSION=""
 NON_INTERACTIVE=0
+CHECK_ONLY=no
+ACCEPT_DEPS=no
 
 # Valores que el asistente puede ajustar o recibir por flags
 INSTALL_SCOPE=""      # user | system
@@ -49,9 +51,11 @@ Opciones:
   --port <puerto>       Puerto HTTP (por defecto: 18765)
   --with-systemd        Activar servicio automático systemd
   --no-systemd          No configurar servicio systemd
-  --no-ffmpeg           Omitir la instalación automática de FFmpeg y FFprobe
+  --no-ffmpeg           Omitir FFmpeg y FFprobe (puede limitar la reproducción)
   --desktop-icon        Crear también acceso directo en el Escritorio (modo --desktop)
-  --yes, -y             Modo no interactivo (acepta opciones detectadas/indicadas)
+  --check               Mostrar el plan sin instalar ni modificar el equipo
+  --yes, -y             Automatizar VideoCloub sin aprobar paquetes del sistema
+  --accept-dependencies Aprobar expresamente los paquetes necesarios de APT
   -h, --help            Muestra esta ayuda
 EOF
 }
@@ -69,6 +73,8 @@ while [[ $# -gt 0 ]]; do
     --no-systemd) ENABLE_SYSTEMD="no"; shift ;;
     --no-ffmpeg) INSTALL_FFMPEG="no"; shift ;;
     --desktop-icon) CREATE_DESKTOP_ICON="yes"; shift ;;
+    --accept-dependencies) ACCEPT_DEPS=yes; shift ;;
+    --check) CHECK_ONLY=yes; NON_INTERACTIVE=1; shift ;;
     --yes|-y) NON_INTERACTIVE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; usage >&2; exit 2 ;;
@@ -82,10 +88,9 @@ has_tty() {
   [[ -t 0 ]]
 }
 
-if [[ ! -t 0 ]] && [[ "$NON_INTERACTIVE" -eq 0 ]]; then
-  echo "Aviso: stdin no es un terminal (ejecución por tubería o no interactiva); se usarán los valores autodetectados (--yes)." >&2
-  echo "       Para usar el asistente interactivo, descarga el script y ejecútalo con bash, o usa: bash <(curl -fsSL ...)" >&2
-  NON_INTERACTIVE=1
+if ! has_tty && [[ "$NON_INTERACTIVE" -eq 0 ]]; then
+  echo "Sin terminal, usa --check para ver el plan o --yes para instalar VideoCloub." >&2
+  exit 2
 fi
 
 read_prompt() {
@@ -140,7 +145,14 @@ ask_value() {
 
 detect_arch() {
   local machine
-  machine="$(uname -m)"
+  if command -v uname >/dev/null; then
+    machine="$(uname -m)"
+  elif command -v dpkg >/dev/null; then
+    machine="$(dpkg --print-architecture)"
+  else
+    echo "Se necesita uname o dpkg para detectar la arquitectura." >&2
+    exit 1
+  fi
   case "$machine" in
     x86_64|amd64) echo "amd64" ;;
     aarch64|arm64) echo "arm64" ;;
@@ -176,7 +188,7 @@ detect_desktop_env() {
 }
 
 run_as_root() {
-  if [[ "$(id -u)" -eq 0 ]]; then
+  if [[ $EUID -eq 0 ]]; then
     "$@"
   elif command -v sudo >/dev/null 2>&1; then
     sudo "$@"
@@ -198,31 +210,164 @@ media_tools_ready() {
   done
 }
 
-ensure_media_tools() {
-  media_tools_ready && return 0
-  echo "-> Preparando FFmpeg y FFprobe para el servicio integrado..."
-  if [[ ! -x /usr/bin/apt-get ]]; then
-    echo "Falta el paquete ffmpeg del sistema. Instálalo con el gestor de tu distribución y vuelve a ejecutar el instalador." >&2
-    return 1
+# Comprobación de requisitos básicos. La simulación y el diagnóstico no usan sudo.
+declare -a PACKAGES=()
+declare -a APT_ARGS=()
+APT_GET=/usr/bin/apt-get
+CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+
+check_dependencies() {
+  PACKAGES=()
+  local tool
+  for tool in uname sha256sum stat env mkdir rm chmod chown ln mktemp head cut tee id; do
+    if ! command -v "$tool" >/dev/null; then
+      PACKAGES+=(coreutils)
+      break
+    fi
+  done
+  curl --version >/dev/null 2>&1 || PACKAGES+=(curl)
+  tar --version >/dev/null 2>&1 || PACKAGES+=(tar)
+  gzip --version >/dev/null 2>&1 || PACKAGES+=(gzip)
+  grep --version >/dev/null 2>&1 || PACKAGES+=(grep)
+  if [[ -x "$APT_GET" && ( ! -s "$CA_BUNDLE" || ! -r "$CA_BUNDLE" ) ]]; then
+    PACKAGES+=(ca-certificates)
   fi
-  # --reinstall también repara un paquete registrado con un binario ausente.
-  # Usar el índice local cuando esté disponible. Actualizarlo sólo si falla.
-  local -a install=(env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends --no-remove --reinstall ffmpeg)
-  if ! run_as_root "${install[@]}"; then
-    run_as_root /usr/bin/apt-get update -qq && run_as_root "${install[@]}" || return 1
+  if [[ "$LAN_ENABLED" == yes ]]; then
+    ip -V >/dev/null 2>&1 || PACKAGES+=(iproute2)
+    command -v awk >/dev/null || PACKAGES+=(mawk)
   fi
-  media_tools_ready
+  if [[ "$ENABLE_SYSTEMD" == yes && "$INSTALL_SCOPE" == system ]]; then
+    [[ -x /usr/sbin/useradd ]] || PACKAGES+=(passwd)
+    command -v getent >/dev/null || PACKAGES+=(libc-bin)
+  fi
+  if [[ "$INSTALL_FFMPEG" == yes ]] && ! media_tools_ready; then
+    PACKAGES+=(ffmpeg)
+  fi
 }
 
-# ---------------------------------------------------------------------------
-# Comprobación de requisitos básicos
-# ---------------------------------------------------------------------------
-for tool in curl tar sha256sum; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "Error: falta la herramienta requerida '$tool'. Instálala con: sudo apt update && sudo apt install -y curl tar coreutils" >&2
-    exit 1
+approve_packages() {
+  local answer details="${2:-}"
+  if [[ "$ACCEPT_DEPS" == yes || "$NON_INTERACTIVE" == 1 ]]; then
+    if [[ -n "$details" ]]; then printf '%s\n' "$details"; fi
   fi
-done
+  if [[ "$CHECK_ONLY" == yes ]]; then return 0; fi
+  if [[ "$ACCEPT_DEPS" == yes ]]; then
+    echo "Plan aceptado mediante --accept-dependencies."
+    return 0
+  fi
+  if ! has_tty || [[ "$NON_INTERACTIVE" == 1 ]]; then
+    echo "Falta autorización para instalar paquetes. Repite en una terminal sin --yes" >&2
+    echo "o usa --accept-dependencies para aprobarlos expresamente." >&2
+    return 1
+  fi
+  if [[ -z "$details" ]]; then
+    [[ "$(ask_yes_no "$1" no)" == yes ]]
+    return
+  fi
+  while true; do
+    echo "  s = instalar    n = cancelar    d = ver todos los paquetes"
+    answer="$(read_prompt "  $1 [s/N/d]: ")"
+    case "${answer,,}" in
+      s|si|sí|yes|y) return 0 ;;
+      d) printf '%s\n' "$details" ;;
+      n|no|"") return 1 ;;
+      *) echo "Elige s, n o d." >&2 ;;
+    esac
+  done
+}
+
+# Mismos argumentos en la simulación y en la operación real. No permitir bajas.
+apt_plan() {
+  local output line name names="" count=0
+  if ! output="$(LC_ALL=C "$APT_GET" -s "${APT_ARGS[@]}" 2>&1)"; then
+    printf '%s\n' "$output" >&2
+    return 1
+  fi
+  while IFS= read -r line; do
+    case "$line" in
+      'Inst '*)
+        name=${line#Inst }
+        name=${name%% *}
+        if (( ${#names} + ${#name} > 86 )); then
+          printf '    %s\n' "$names"
+          names=""
+        fi
+        names="${names:+$names }$name"
+        ((count+=1))
+        ;;
+      'Remv '*|'Purg '*) echo "APT propone eliminar paquetes. Operación cancelada." >&2; return 2 ;;
+    esac
+  done <<< "$output"
+  if (( count == 0 )); then
+    echo "APT no ha encontrado una instalación válida para ${PACKAGES[*]}." >&2
+    return 1
+  fi
+  printf '    %s\n' "$names"
+  echo "  Total de paquetes que APT instalará, actualizará o reparará: $count" >&2
+}
+
+prepare_dependencies() {
+  check_dependencies
+  if (( ${#PACKAGES[@]} == 0 )); then
+    echo "Dependencias completas. No se modificarán paquetes del sistema."
+    if [[ "$NON_INTERACTIVE" == 0 ]]; then
+      [[ "$(ask_yes_no "¿Instalar VideoCloub con estas opciones?" no)" == yes ]] || return 1
+    fi
+    return 0
+  fi
+  echo "Paquetes necesarios: ${PACKAGES[*]}"
+  if [[ " ${PACKAGES[*]} " == *" ffmpeg "* ]]; then
+    echo "  FFmpeg incluye FFprobe para analizar y reproducir los vídeos."
+  fi
+  if [[ ! -x "$APT_GET" ]]; then
+    echo "Instala estos paquetes con el gestor de tu distribución y vuelve a ejecutar el instalador." >&2
+    return 1
+  fi
+
+  APT_ARGS=(install --no-install-recommends --no-remove --reinstall "${PACKAGES[@]}")
+  echo "Consultando APT. Se requieren permisos de administrador para instalar estos paquetes."
+  # Separar la descarga de la instalación permite recuperar un índice obsoleto
+  # sin repetir una operación de dpkg parcialmente ejecutada.
+  local plan status refreshed=no
+  while true; do
+    if plan="$(apt_plan)"; then
+      approve_packages "¿Instalar estas dependencias y VideoCloub?" "$plan" || return 1
+      if [[ "$CHECK_ONLY" == yes ]]; then return 0; fi
+      echo "Descargando los paquetes antes de instalarlos..."
+      if run_as_root "$APT_GET" -y --download-only "${APT_ARGS[@]}"; then
+        break
+      fi
+      echo "No se pudieron descargar todos los paquetes. Comprueba tu conexión." >&2
+    else
+      status=$?
+      if [[ "$status" != 1 ]]; then return 1; fi
+      echo "No se pudo calcular el plan con los índices locales." >&2
+      if [[ "$CHECK_ONLY" == yes ]]; then
+        echo "Vuelve a ejecutar el asistente sin --check para autorizar la actualización del índice." >&2
+        return 1
+      fi
+    fi
+    if [[ "$refreshed" == yes ]]; then
+      echo "Revisa los repositorios APT y vuelve a intentarlo." >&2
+      return 1
+    fi
+    approve_packages "¿Actualizar el índice de APT y volver a calcular el plan?" || return 1
+    run_as_root "$APT_GET" update -qq || return 1
+    refreshed=yes
+  done
+
+  if ! run_as_root env DEBIAN_FRONTEND=noninteractive "$APT_GET" -y --no-download "${APT_ARGS[@]}"; then
+    echo "APT no pudo completar la instalación. Revisa los errores antes de reintentar." >&2
+    return 1
+  fi
+  hash -r
+  check_dependencies
+  if (( ${#PACKAGES[@]} )); then
+    echo "Las siguientes dependencias siguen sin funcionar: ${PACKAGES[*]}." >&2
+    return 1
+  fi
+  echo "Dependencias instaladas y comprobadas."
+}
 
 ARCH="$(detect_arch)"
 DETECTED_PROFILE="$(detect_desktop_env)"
@@ -232,7 +377,7 @@ HAS_SYSTEMD=0
 command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]] && HAS_SYSTEMD=1
 HAS_UFW=0
 if command -v ufw >/dev/null 2>&1; then
-  if ufw status 2>/dev/null | grep -qi "Status: active"; then
+  if [[ "$(LC_ALL=C ufw status 2>/dev/null)" == *"Status: active"* ]]; then
     HAS_UFW=1
   fi
 fi
@@ -269,7 +414,7 @@ if [[ -z "$PROFILE" ]]; then
 fi
 
 if [[ -z "$INSTALL_SCOPE" ]]; then
-  default_scope="$([[ "$(id -u)" -eq 0 ]] && echo "system" || echo "user")"
+  default_scope="$([[ $EUID -eq 0 ]] && echo "system" || echo "user")"
   if [[ "$NON_INTERACTIVE" -eq 1 ]] || ! has_tty; then
     INSTALL_SCOPE="$default_scope"
   else
@@ -299,12 +444,13 @@ if ! [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
   echo "Error: repositorio de releases inválido '$REPO'." >&2
   exit 2
 fi
-if [[ -n "$VERSION" ]] && ! [[ "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+if [[ -n "$VERSION" ]] && ! [[ "$VERSION" =~ ^v?2\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
   echo "Error: versión inválida '$VERSION' (esperado p. ej. v2.0.0)." >&2
   exit 2
 fi
 
 LAN_ARGS=""
+LAN_ENABLED=no
 if [[ -z "$BIND_HOST" ]]; then
   BIND_HOST="127.0.0.1"
   if [[ "$NON_INTERACTIVE" != 1 ]] && [[ "$(ask_yes_no "¿Activar HTTPS en la red doméstica?" "no")" == yes ]]; then
@@ -312,10 +458,7 @@ if [[ -z "$BIND_HOST" ]]; then
   fi
 fi
 if [[ "$BIND_HOST" != 127.0.0.1 && "$BIND_HOST" != localhost ]]; then
-  LAN_CIDR="$(ip -o -4 addr show scope global | awk -v host="$BIND_HOST" '
-    {split($4,a,"/"); if ((host=="0.0.0.0" || a[1]==host) && a[1] ~ /^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.])/) {print $4; exit}}')"
-  [[ -n "$LAN_CIDR" ]] || { echo "No se encontró una dirección privada para --host" >&2; exit 2; }
-  LAN_ARGS=" --lan $LAN_CIDR"
+  LAN_ENABLED=yes
 fi
 
 if [[ -z "$ENABLE_SYSTEMD" ]]; then
@@ -343,33 +486,46 @@ else
   CREATE_DESKTOP_ICON="no"
 fi
 
-if [[ "$HAS_UFW" -eq 1 && -n "$LAN_ARGS" && -z "$CONFIGURE_UFW" ]]; then
+if [[ "$HAS_UFW" -eq 1 && "$LAN_ENABLED" == yes && -z "$CONFIGURE_UFW" ]]; then
   CONFIGURE_UFW="$(ask_yes_no "Se detectó el cortafuegos UFW activo. ¿Abrir el puerto ${PORT}/tcp para tu red local?" "yes")"
 fi
 
 echo ""
-echo "Resumen de instalación:"
-echo "  - Perfil           : ${PROFILE}"
-echo "  - Ámbito           : ${INSTALL_SCOPE}"
-echo "  - Dirección/Puerto : ${BIND_HOST}:${PORT}"
-echo "  - Inicio systemd   : ${ENABLE_SYSTEMD}"
+echo "Resumen de instalación de VideoCloub ${VERSION:-2.x} para ${ARCH}:"
+echo "  - Perfil           : $([[ "$PROFILE" == server ]] && echo "Servidor" || echo "Escritorio")"
+echo "  - Ámbito           : $([[ "$INSTALL_SCOPE" == system ]] && echo "Todo el equipo" || echo "Usuario actual")"
+echo "  - Puerto           : ${PORT}"
+echo "  - HTTPS doméstico  : $([[ "$LAN_ENABLED" == yes ]] && echo "sí" || echo "no")"
+if [[ "$INSTALL_FFMPEG" == no ]]; then
+  echo "  - Se omitirá FFmpeg. Pueden fallar el análisis y la reproducción."
+fi
+echo "  - Inicio automático: $([[ "$ENABLE_SYSTEMD" == yes ]] && echo "sí" || echo "no")"
 if [[ "$PROFILE" == "desktop" ]]; then
   echo "  - Ventana de app   : Menú=${INSTALL_APP_MENU}, Escritorio=${CREATE_DESKTOP_ICON:-no}"
 fi
 echo ""
 
 # ---------------------------------------------------------------------------
-# Preparar las herramientas antes de reemplazar una instalación existente.
-if [[ "$INSTALL_FFMPEG" == "yes" ]] && ! ensure_media_tools; then
-  echo "No se pudieron preparar FFmpeg y FFprobe. Comprueba los permisos y la conexión y vuelve a ejecutar el instalador." >&2
-  if [[ "$INSTALL_SCOPE" == "system" ]]; then
-    echo "Se conserva la instalación anterior. Para continuar sin audio usa --no-ffmpeg." >&2
-    exit 1
-  fi
-  echo "La instalación de usuario continuará sin verificación de audio integrada." >&2
+# Detectar y confirmar antes de descargar o reemplazar una instalación.
+if [[ "$ENABLE_SYSTEMD" == yes && "$HAS_SYSTEMD" == 0 ]]; then
+  echo "systemd no está activo en este equipo. Usa --no-systemd para el arranque manual." >&2
+  exit 1
+fi
+if ! prepare_dependencies; then
+  echo "Instalación cancelada. No se ha sustituido VideoCloub." >&2
+  exit 1
+fi
+if [[ "$CHECK_ONLY" == yes ]]; then
+  echo "Solo diagnóstico. No se ha modificado el equipo."
+  exit 0
+fi
+if [[ "$LAN_ENABLED" == yes ]]; then
+  LAN_CIDR="$(ip -o -4 addr show scope global | awk -v host="$BIND_HOST" '
+    {split($4,a,"/"); if ((host=="0.0.0.0" || a[1]==host) && a[1] ~ /^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.])/) {print $4; exit}}')"
+  [[ -n "$LAN_CIDR" ]] || { echo "No se encontró una dirección privada para --host" >&2; exit 2; }
+  LAN_ARGS=" --lan $LAN_CIDR"
 fi
 
-# ---------------------------------------------------------------------------
 # Descarga y verificación SHA-256 del paquete oficial
 # ---------------------------------------------------------------------------
 TMP_DIR="$(mktemp -d)"
@@ -455,7 +611,7 @@ if [[ "$ENABLE_SYSTEMD" == "yes" ]]; then
       fi
       if ! id -u "$SERVICE_USER" >/dev/null 2>&1; then
         echo "-> Creando usuario de sistema sin privilegios '${SERVICE_USER}'..."
-        run_as_root useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin --user-group "$SERVICE_USER"
+        run_as_root /usr/sbin/useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin --user-group "$SERVICE_USER"
       fi
       if ! is_service_user "$SERVICE_USER"; then
         echo "La cuenta $SERVICE_USER no es una cuenta de sistema sin privilegios." >&2

@@ -10,6 +10,14 @@ El servidor organiza tus películas y series en casa. VideoCloub 2.0 incorpora c
 - **Linux** · [Instalador de usuario o sistema](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/install-linux.sh), [x64](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/videocloub-2.0.0-linux-amd64.tar.gz) y [ARM64](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/videocloub-2.0.0-linux-arm64.tar.gz).
 - **Bajas y mantenimiento** · [Cómo desinstalar](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/DESINSTALAR-VIDEO-CLOUB.md) y [desinstalador Linux](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/uninstall-linux.sh).
 
+## Instalador guiado para Linux y Raspberry Pi
+
+Descarga de nuevo [install-linux.sh](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/install-linux.sh) y [SHA256SUMS.txt](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/SHA256SUMS.txt). La revisión del instalador conserva la versión 2.0.0 y los binarios originales de Core.
+
+En Debian, Ubuntu y Raspberry Pi OS el asistente comprueba las dependencias, incluido FFmpeg con FFprobe. Muestra el plan de APT y espera tu aprobación. Pulsa **d** para ver la lista, **s** para instalar o **n** o Intro para cancelar. Si falla una descarga, ofrece actualizar el índice y revisar de nuevo el plan.
+
+[Pasos para Linux](https://videocloub.com/docs/instalacion/#linux-x64-y-arm64) · [Guía de instalación en PDF](https://videocloub.com/assets/instalacion-videocloub-2.0.0.pdf)
+
 Sigue la [guía de instalación](https://videocloub.com/docs/instalacion/). Abre `http://127.0.0.1:18765/` en el servidor y añade una carpeta. Para entrar desde Web y Android, [registra el alias del hogar](https://videocloub.com/docs/instalacion/#registrar-el-hogar) y crea una cuenta. El registro del hogar es manual.
 
 [Archivo de versiones 1.x](https://github.com/pericorl-tech/videocloub-release/releases)

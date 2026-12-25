@@ -4,7 +4,7 @@ Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 6
 
 ## Antes de instalar
 
-- Prepara FFmpeg y FFprobe para analizar y convertir vídeo. Comprueba en una terminal que `ffmpeg -version` y `ffprobe -version` muestran su versión.
+- En Linux el asistente ofrece instalar FFmpeg y FFprobe si faltan. En Windows o al extraer Core manualmente, comprueba que `ffmpeg -version` y `ffprobe -version` funcionan antes de empezar.
 - Elige una carpeta de vídeos que pueda leer el usuario del servicio. Reserva el puerto local `18765` para Core. Si usas Android, conserva ese puerto.
 - Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.0](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.0). Si una suma difiere, interrumpe la instalación.
 - Esta guía parte de una instalación nueva. Conserva tus archivos y las copias anteriores por separado.
@@ -23,23 +23,52 @@ Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/per
 
 ## Linux x64 y ARM64
 
-En Ubuntu, Debian o Raspberry Pi OS de 64 bits necesitas Bash y curl. El instalador detecta la arquitectura. En una carpeta vacía descarga y verifica el instalador antes de ejecutarlo.
+En Debian, Ubuntu y Raspberry Pi OS de 64 bits, usa el asistente de Linux. Necesitas Bash, conexión a Internet y acceso de administrador para instalar paquetes del sistema. El asistente detecta la arquitectura y comprueba las herramientas de descarga, los certificados, la extracción, la red y el vídeo.
+
+### 1. Descargar y verificar
+
+Guarda [install-linux.sh](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/install-linux.sh) y [SHA256SUMS.txt](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/SHA256SUMS.txt) juntos en una carpeta vacía. Si falta `curl`, usa el navegador o copia ambos archivos desde otro equipo. Si ya tienes `curl`, puedes descargarlos desde la terminal.
 
 ```bash
 base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0
 curl -fLO "$base/install-linux.sh"
 curl -fLO "$base/SHA256SUMS.txt"
+```
+
+En esa carpeta verifica el archivo. Continúa únicamente si la comprobación de `install-linux.sh` es correcta.
+
+```bash
 grep '  install-linux.sh$' SHA256SUMS.txt | sha256sum -c -
 ```
 
-Si la verificación indica que el archivo es correcto, instala el servicio de usuario y comprueba su estado.
+### 2. Iniciar el asistente
+
+Para una Raspberry Pi o un servidor doméstico ejecuta el siguiente comando. Conserva el puerto 18765. Elige HTTPS si quieres entrar desde otro dispositivo de casa y acepta el inicio automático con systemd.
 
 ```bash
-bash install-linux.sh --user --server --with-systemd --yes --version v2.0.0
-systemctl --user status videocloub-2.service
+bash install-linux.sh --version v2.0.0 --system --server
 ```
 
-Para escritorio cambia `--server` por `--desktop`. Sin systemd usa `--no-systemd` y arranca con `~/.local/bin/videocloub-2 hogar`. Si has elegido un archivo comprimido, extrae el paquete completo y ejecuta `./videocloub hogar` desde su carpeta.
+Para instalar solo en tu cuenta sustituye `--system` por `--user`. Para escritorio usa `--desktop` en lugar de `--server`. Si quieres consultar el plan sin modificar el equipo, añade `--check` y, para incluir HTTPS, `--host 0.0.0.0`.
+
+### 3. Revisar y aceptar los paquetes
+
+- El resumen indica qué falta y cuántos paquetes propone APT. FFmpeg incluye FFprobe. Pulsa **d** para ver la lista completa, **s** para instalar o **n** o Intro para cancelar en esta pregunta.
+- Si aceptas, el sistema puede pedir tu contraseña de administrador. Primero se descargan los paquetes. Si el índice falta o falla la descarga, el asistente ofrece actualizar el índice una vez y pide confirmar el nuevo plan.
+- Una vez instaladas las dependencias, el asistente las vuelve a comprobar, descarga Core y verifica su SHA-256. Si persiste un error, revisa la conexión y los repositorios antes de repetir el comando.
+- Para automatizar, `--yes` acepta los ajustes de Core. Solo añade `--accept-dependencies` si autorizas también los paquetes y la actualización del índice sin preguntas.
+
+### 4. Comprobar el arranque
+
+Para la instalación de sistema comprueba que la primera orden devuelve `active` y las demás muestran las versiones.
+
+```bash
+systemctl is-active videocloub-2-server.service
+ffmpeg -version
+ffprobe -version
+```
+
+En una instalación de usuario comprueba `systemctl --user is-active videocloub-2.service`. Si el equipo carece de systemd usa `--no-systemd` y arranca con `videocloub-2 hogar` desde la cuenta de ejecución. Si eliges el paquete comprimido, extrae el contenido completo y ejecuta `./videocloub hogar` desde su carpeta.
 
 ## Probar la instalación
 
@@ -48,6 +77,8 @@ Abre el [panel local](http://127.0.0.1:18765/) en el mismo ordenador. Si el serv
 Sigue el [manual para añadir vídeos](https://videocloub.com/docs/manual/#2-crear-la-biblioteca). Comprueba que puedes reproducir y reanudar un archivo. Para usar solo el panel local puedes terminar aquí.
 
 ## Preparar la red de casa
+
+Si activaste HTTPS en el asistente, prueba primero la dirección que aparece al terminar. No hace falta preparar la red otra vez. Para consultar la clave pública de una instalación de sistema con la cuenta predeterminada usa `sudo -u videocloub2 videocloub-2 hogar --state-dir /var/lib/videocloub-2 --public-key`.
 
 Reserva una IP privada para el servidor. Sustituye `192.168.1.30/24` por la dirección y el prefijo reales de su interfaz. Detén Core antes de configurar la red. Los ejemplos siguientes usan la instalación Linux de usuario. Para Windows portátil, cierra Core y sustituye `~/.local/bin/videocloub-2` por `.\videocloub.exe` en los comandos de VideoCloub.
 

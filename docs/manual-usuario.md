@@ -5,7 +5,7 @@ VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los arch
 ## 1. Por dónde empezar
 
 - **Tengo una cuenta.** Pide a la persona que gestiona la biblioteca tu nombre completo de acceso, por ejemplo `ana@salon`. Entra en [VideoCloub Web](https://app.videocloub.com/) o sigue los [pasos para Android](#5-instalar-la-apk-de-android). Prueba primero en la wifi de casa.
-- **Quiero crear una biblioteca.** Sigue la [guía de instalación de Core](https://videocloub.com/docs/instalacion/) en el ordenador que tiene acceso a los vídeos. Después abre el [panel local](http://127.0.0.1:18765/) en ese mismo equipo. Puedes empezar sin registrar un alias.
+- **Quiero crear una biblioteca.** Sigue la [guía de instalación de Core](https://videocloub.com/docs/instalacion/) en el ordenador que tiene acceso a los vídeos. Después abre el [panel local](http://127.0.0.1:18765/) en ese mismo equipo. En [Linux y Raspberry Pi](https://videocloub.com/docs/instalacion/#linux-x64-y-arm64) el asistente muestra los paquetes que faltan y pide permiso para instalarlos. Puedes empezar sin registrar un alias.
 - **Quiero entrar desde otra red.** El administrador debe [autorizar el dispositivo](#6-ver-vídeos-fuera-de-casa) para esa cuenta. El navegador y la aplicación Android se autorizan por separado.
 
 ### Índice
