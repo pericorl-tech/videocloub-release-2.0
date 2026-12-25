@@ -198,6 +198,97 @@ run_as_root() {
   fi
 }
 
+# Solo desde consola, contra el servicio de este equipo. Sin proxy, redirecciones,
+# archivos de configuración de curl ni credenciales en argumentos de procesos.
+local_core() {
+  local endpoint="$1"
+  shift
+  curl -q --noproxy '*' --max-time 10 --fail --silent \
+    -H 'Content-Type: application/json' "$@" "http://127.0.0.1:${PORT}/api/v1/${endpoint}"
+}
+
+# Antes de pedir o enviar la contraseña, verifica que el puerto de bucle
+# local pertenece al proceso que acaba de iniciar systemd.
+owns_local_port() {
+  local pid listeners
+  if [[ "$INSTALL_SCOPE" == system ]]; then
+    pid="$(systemctl show -p MainPID --value videocloub-2-server.service)" || return 1
+    listeners="$(run_as_root ss -H -ltnp "sport = :$PORT")" || return 1
+  else
+    pid="$(systemctl --user show -p MainPID --value videocloub-2.service)" || return 1
+    listeners="$(ss -H -ltnp "sport = :$PORT")" || return 1
+  fi
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  awk -v addr="127.0.0.1:$PORT" -v pid="pid=$pid," '
+    $4 == addr { n++; if (index($0, pid)) owner = 1 }
+    END { exit !(n == 1 && owner) }
+  ' <<<"$listeners"
+}
+
+first_account() (
+  set +x
+  local snapshot login passphrase confirmation escaped
+  owns_local_port || return 1
+  snapshot="$(local_core web-access)" || return 1
+  if ! grep -Eq '"users"[[:space:]]*:[[:space:]]*\[[[:space:]]*\]' <<<"$snapshot"; then
+    echo "Se conservan las cuentas y la configuración del hogar."
+    return 0
+  fi
+  echo "Puedes crear la primera cuenta aquí y entrar por HTTPS desde la red de casa."
+  echo "El acceso desde Internet sigue desactivado. La ficha de Android se firma automáticamente en este equipo."
+  [[ "$(ask_yes_no "¿Crear la primera cuenta ahora?" yes)" == yes ]] || return 0
+  while true; do
+    login="$(read_prompt "  Usuario (ejemplo: cine o cine@salon, Intro para omitir): ")"
+    [[ -n "$login" ]] || return 0
+    login="${login,,}"
+    if [[ "$login" != *@* ]]; then login+="@casa"; fi
+    if [[ ! "$login" =~ ^[a-z0-9][a-z0-9._-]{0,30}@[a-z0-9][a-z0-9._-]{0,30}$ ]]; then
+      echo "Usa usuario@hogar, con letras sin tildes, números, punto, guion o guion bajo."
+      continue
+    fi
+    IFS= read -rs -p "  Contraseña (mínimo 10 caracteres, puedes usar varias palabras): " passphrase || return 1
+    echo
+    IFS= read -rs -p "  Repite la contraseña: " confirmation || return 1
+    echo
+    if [[ "$passphrase" != "$confirmation" || ${#passphrase} -lt 10 || "$passphrase" =~ [[:cntrl:]] ]]; then
+      echo "Revisa la longitud y confirma la misma contraseña."
+      continue
+    fi
+    escaped=${passphrase//\\/\\\\}
+    escaped=${escaped//\"/\\\"}
+    owns_local_port || return 1
+    if printf '{"action":"create","only_if_empty":true,"login":"%s","password":"%s"}' "$login" "$escaped" |
+      local_core web-access --data-binary @- >/dev/null; then
+      echo "Cuenta creada. En la red de casa puedes entrar como ${login%@*}."
+      local qr
+      if [[ -t 1 ]] && owns_local_port && qr="$(local_core web-access/android-qr)" && [[ -n "$qr" ]]; then
+        echo "Con VideoCloub instalado en Android, escanea este QR con la cámara del móvil en la wifi de casa."
+        printf '%s\n' "$qr"
+      fi
+      echo "También puedes vincular el móvil desde Ajustes → TV y dispositivos → Acceso desde la web."
+      return 0
+    fi
+    echo "No se pudo crear la cuenta. Comprueba el alias reservado, los permisos y la longitud (hasta 96 bytes)." >&2
+    return 1
+  done
+)
+
+prepare_media() {
+  local owner
+  owner="$(id -un)"
+  if [[ "$EUID" == 0 && -n "${SUDO_USER:-}" ]]; then owner="$SUDO_USER"; fi
+  if [[ -e /srv/media || -L /srv/media || -L /srv || ! -d /srv ]]; then
+    echo "Se mantienen las carpetas existentes. Comprueba sus permisos en el asistente de biblioteca."
+    return 0
+  fi
+  echo "En /srv/media se crearán peliculas y series. Podrá copiar archivos $owner y leerlos $SERVICE_USER."
+  [[ "$(ask_yes_no "¿Crear estas carpetas?" yes)" == yes ]] || return 0
+  # Crear sólo si la ruta sigue libre. La cuenta de copia no controla el directorio padre.
+  run_as_root mkdir -m 755 /srv/media || return 1
+  run_as_root install -d -o "$owner" -g "$SERVICE_USER" -m 2750 /srv/media/peliculas /srv/media/series || return 1
+  echo "En la bienvenida elige «Usar /srv/media». Copia los vídeos con lectura para el grupo."
+}
+
 # El servicio integrado sólo puede ejecutar los dos binarios del sistema.
 # Una copia en el PATH del instalador no basta para Landlock o Bubblewrap.
 media_tools_ready() {
@@ -219,7 +310,7 @@ CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 check_dependencies() {
   PACKAGES=()
   local tool
-  for tool in uname sha256sum stat env mkdir rm chmod chown ln mktemp head cut tee id; do
+  for tool in uname sha256sum stat env mkdir rm chmod chown ln mktemp head cut tee id install sleep; do
     if ! command -v "$tool" >/dev/null; then
       PACKAGES+=(coreutils)
       break
@@ -233,8 +324,12 @@ check_dependencies() {
     PACKAGES+=(ca-certificates)
   fi
   if [[ "$LAN_ENABLED" == yes ]]; then
-    ip -V >/dev/null 2>&1 || PACKAGES+=(iproute2)
+    if ! ip -V >/dev/null 2>&1 || ! command -v ss >/dev/null; then PACKAGES+=(iproute2); fi
     command -v awk >/dev/null || PACKAGES+=(mawk)
+    if [[ "$ENABLE_SYSTEMD" == yes && "$PORT" == 18765 && -x "$APT_GET" ]]; then
+      [[ -x /usr/bin/avahi-publish-address ]] || PACKAGES+=(avahi-utils)
+      [[ -x /usr/sbin/avahi-daemon ]] || PACKAGES+=(avahi-daemon)
+    fi
   fi
   if [[ "$ENABLE_SYSTEMD" == yes && "$INSTALL_SCOPE" == system ]]; then
     [[ -x /usr/sbin/useradd ]] || PACKAGES+=(passwd)
@@ -318,6 +413,9 @@ prepare_dependencies() {
   echo "Paquetes necesarios: ${PACKAGES[*]}"
   if [[ " ${PACKAGES[*]} " == *" ffmpeg "* ]]; then
     echo "  FFmpeg incluye FFprobe para analizar y reproducir los vídeos."
+  fi
+  if [[ " ${PACKAGES[*]} " == *" avahi-"* ]]; then
+    echo "  Avahi permite que la APK encuentre el hogar registrado en la wifi como videocloub.local."
   fi
   if [[ ! -x "$APT_GET" ]]; then
     echo "Instala estos paquetes con el gestor de tu distribución y vuelve a ejecutar el instalador." >&2
@@ -599,6 +697,10 @@ if [[ "$ENABLE_SYSTEMD" == "yes" ]]; then
     else
       SERVICE_USER="videocloub2"
       DATA_DIR="/var/lib/videocloub-2"
+      NEW_HOME=no
+      if [[ "$NON_INTERACTIVE" == 0 ]] && ! run_as_root test -e "$DATA_DIR"; then
+        NEW_HOME=yes
+      fi
       # El instalador de fuentes también puede reservar un UID alto para el servicio.
       is_service_user() {
         local login_shell
@@ -620,6 +722,9 @@ if [[ "$ENABLE_SYSTEMD" == "yes" ]]; then
       run_as_root mkdir -p "$DATA_DIR"
       run_as_root chown -R "${SERVICE_USER}:${SERVICE_USER}" "$DATA_DIR"
       run_as_root chmod 750 "$DATA_DIR"
+      if [[ "$NEW_HOME" == yes ]]; then
+        prepare_media || echo "No se pudieron preparar las carpetas. Puedes elegir otras al entrar." >&2
+      fi
 
       echo "-> Configurando servicio systemd de sistema (${UNIT_PATH})..."
       cat <<EOF | run_as_root tee "$UNIT_PATH" >/dev/null
@@ -725,6 +830,15 @@ echo "=================================================================="
 echo "  Acceso local     : http://127.0.0.1:${PORT}"
 if [[ -n "$LAN_IP" ]]; then
   echo "  Acceso red local : https://${LAN_IP}:${PORT}"
+fi
+if [[ -n "$LAN_IP" && "$ENABLE_SYSTEMD" == yes && "$NON_INTERACTIVE" == 0 ]]; then
+  for _ in {1..20}; do
+    if local_core health >/dev/null; then break; fi
+    sleep 1
+  done
+  if ! first_account; then
+    echo "Para completar el alta abre el panel local en el servidor o utiliza un túnel SSH." >&2
+  fi
 fi
 if [[ "$INSTALL_APP_MENU" == "yes" ]]; then
   echo "  Modo aplicación  : Busca 'VideoCloub' en tu Menú de Aplicaciones"

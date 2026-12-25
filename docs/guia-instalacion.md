@@ -2,10 +2,12 @@
 
 Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 64 bits que tenga acceso a los vídeos. Para entrar en una biblioteca existente basta con [Web](https://app.videocloub.com/) o la [APK para Android](https://videocloub.com/docs/manual/#5-instalar-la-apk-de-android). El ZIP de Web está destinado a quien administra el portal.
 
+> **Si ya tienes la versión 2.0.0**, descarga de nuevo Core y actualiza la APK a la compilación 12. El número de versión se mantiene. Conserva los datos y la identidad del hogar. La vinculación automática necesita ambos componentes actualizados.
+
 ## Antes de instalar
 
 - En Linux el asistente ofrece instalar FFmpeg y FFprobe si faltan. En Windows o al extraer Core manualmente, comprueba que `ffmpeg -version` y `ffprobe -version` funcionan antes de empezar.
-- Elige una carpeta de vídeos que pueda leer el usuario del servicio. Reserva el puerto local `18765` para Core. Si usas Android, conserva ese puerto.
+- Elige una carpeta de vídeos que pueda leer el usuario del servicio. Reserva el puerto local `18765` para Core. La APK 12 también admite otros puertos mediante el QR.
 - Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.0](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.0). Si una suma difiere, interrumpe la instalación.
 - Esta guía parte de una instalación nueva. Conserva tus archivos y las copias anteriores por separado.
 
@@ -60,6 +62,10 @@ Para instalar solo en tu cuenta sustituye `--system` por `--user`. Para escritor
 
 ### 4. Comprobar el arranque
 
+Si instalas el servicio de sistema por primera vez, puedes aceptar la creación de `/srv/media/peliculas` y `/srv/media/series`. Copia los vídeos con tu cuenta y permite la lectura al grupo. En la bienvenida elige **Usar /srv/media**. Si ya hay carpetas, el instalador conserva sus permisos.
+
+Con HTTPS y systemd, el asistente permite crear la primera cuenta. Escribe `ana` para usar el hogar `casa`, o elige otro nombre como `ana@salon`. Usa una frase de al menos diez caracteres y repítela. Al terminar verás el QR para Android.
+
 Para la instalación de sistema comprueba que la primera orden devuelve `active` y las demás muestran las versiones.
 
 ```bash
@@ -89,16 +95,23 @@ systemctl --user stop videocloub-2.service
 systemctl --user start videocloub-2.service
 ```
 
-Dentro de la red, abre la dirección HTTPS del servidor, por ejemplo `https://192.168.1.30:18765/`. Verifica la huella del certificado en el servidor antes de confiar en él. Comprueba que `videocloub.local` resuelve a ese equipo desde la wifi. Evita publicar el panel de administración en Internet.
+Dentro de la red, abre la dirección HTTPS del servidor, por ejemplo `https://192.168.1.30:18765/`. Verifica la huella del certificado en el servidor antes de confiar en él. En Debian, el instalador comprueba Avahi con HTTPS, systemd y el puerto 18765. Así el móvil puede encontrar `videocloub.local` aunque cambie la IP. Evita publicar el panel de administración en Internet.
+
+## Vincular Android
+
+1. Activa HTTPS para la red de casa y conecta el móvil a la misma wifi. Si aún no tienes cuenta, créala en [Acceso desde la web](http://127.0.0.1:18765/#/ajustes?seccion=interop&acceso=web).
+2. Instala la [APK 12 firmada](https://github.com/pericorl-tech/videocloub-android-release-2.0/releases/download/v2.0.0/VideoCloub-2.0.0-android.apk). También puedes descargarla desde la pantalla de entrada HTTPS de Core, debajo de **Entrar**.
+3. Escanea con la cámara el QR del instalador o del panel **Ajustes → TV y dispositivos → Acceso desde la web**. Si estás en el panel desde el móvil, pulsa **Abrir en VideoCloub**.
+4. Confirma el hogar y entra con tu usuario y contraseña. Core firma y renueva la ficha automáticamente. No hace falta contactar con el editor ni publicar el alias. El [acceso desde fuera](https://videocloub.com/docs/manual/#6-ver-vídeos-fuera-de-casa) requiere tu autorización para cada dispositivo.
 
 ## Registrar el hogar
 
-Para entrar por nombre desde el portal o la APK necesitas una ficha firmada. El registro es manual. Puedes seguir usando el panel local y HTTPS doméstico mientras lo preparas.
+Este paso es opcional. Se necesita para buscar el alias desde [app.videocloub.com](https://app.videocloub.com/) o mantener la compatibilidad con la APK 11. Puedes usar la APK 12 y el navegador por IP sin este trámite.
 
 1. Acuerda un alias con el editor mediante [Contacto](https://videocloub.com/contacto/). Comparte únicamente el alias, la clave pública obtenida en el paso anterior y el certificado público `data/secrets/lan.crt` del directorio de datos.
 2. Guarda en una carpeta la ficha del hogar y la interfaz firmada que recibas. Sustituye la ruta y el alias `salon` del ejemplo y ejecuta los comandos siguientes con la misma cuenta del servicio.
 3. Comprueba que la importación termina correctamente. En [Acceso desde la web](http://127.0.0.1:18765/#/ajustes?seccion=interop&acceso=web) crea una cuenta con ese alias y sigue el [manual de cuentas](https://videocloub.com/docs/manual/#4-crear-cuentas-y-proteger-perfiles).
-4. Prueba Web y Android en la wifi. Autoriza por separado cada dispositivo que quieras usar fuera. Si cambia la IP o el certificado, repite la preparación y solicita la ficha actualizada conservando la identidad original.
+4. Comprueba el acceso por el portal. Si cambia el certificado, solicita la actualización de la ficha pública con la misma identidad.
 
 ```bash
 systemctl --user stop videocloub-2.service
@@ -120,7 +133,7 @@ Guarda primero la biblioteca y los ajustes desde el panel. Con Core detenido eje
 ~/.local/bin/videocloub-2 hogar --restore-identity /ruta/privada/hogar.vc
 ```
 
-La copia de identidad cifra las cuentas, la identidad y los certificados. Guarda aparte los vídeos, plugins y credenciales de almacenamiento. Activa un solo servidor con esa identidad. Configura la dirección local, actualiza la ficha si cambia la huella y restaura la biblioteca. Revisa los perfiles y vuelve a autorizar cada dispositivo.
+La copia de identidad cifra las cuentas, la identidad y los certificados. Guarda aparte los vídeos, plugins y credenciales de almacenamiento. Activa un solo servidor con esa identidad. Configura la dirección local, restaura la biblioteca y actualiza la ficha pública solo si usas el directorio y cambia la huella. Revisa los perfiles y vuelve a autorizar cada dispositivo.
 
 ## Actualizar o desinstalar
 
