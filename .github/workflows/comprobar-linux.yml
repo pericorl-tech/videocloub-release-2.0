@@ -1,0 +1,70 @@
+name: Instalador público de Linux
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - installer-linux/install.sh
+      - .github/workflows/comprobar-linux.yml
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar el instalador publicado y su manifiesto
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0
+          for file in install-linux.sh SHA256SUMS.txt manifest-latest.json; do
+            curl -fsSLO --retry 3 "$base/$file"
+          done
+          cmp installer-linux/install.sh install-linux.sh
+          grep '  install-linux.sh$' SHA256SUMS.txt | sha256sum -c -
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          m = json.loads(pathlib.Path("manifest-latest.json").read_text())
+          assert m["tag"] == "v2.0.0"
+          f = pathlib.Path("install-linux.sh")
+          a = m["artifacts"][f.name]
+          assert a["size"] == f.stat().st_size
+          assert a["sha256"] == hashlib.sha256(f.read_bytes()).hexdigest()
+          PY
+      - name: Probar consentimiento, instalación y arranque en Debian mínimo
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -i -v "$PWD/install-linux.sh:/install.sh:ro" debian:trixie-slim bash -se <<'DEBIAN'
+          {
+          set -euo pipefail
+          args=(--server --system --no-systemd --version v2.0.0 --host 0.0.0.0)
+          apt-get update -qq
+          dpkg-query -W >/tmp/antes
+          bash /install.sh "${args[@]}" --check
+          if bash /install.sh "${args[@]}" --yes; then exit 1; fi
+          dpkg-query -W >/tmp/despues
+          test "$(sha256sum </tmp/antes)" = "$(sha256sum </tmp/despues)"
+          bash /install.sh "${args[@]}" --yes --accept-dependencies
+          ffmpeg -version
+          ffprobe -version
+          videocloub-2 --version | grep -F '2.0.0'
+          videocloub-2 hogar >/tmp/core.log 2>&1 &
+          pid=$!
+          for n in {1..30}; do
+            if curl -fsS --max-time 3 http://127.0.0.1:18765/api/v1/health; then
+              kill "$pid"
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -30 /tmp/core.log
+          exit 1
+          }
+          DEBIAN
