@@ -1,10 +1,10 @@
-# Manual de usuario de VideoCloub 2.0.0
+# Manual de usuario de VideoCloub 2.0.1
 
 VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los archivos y guarda el progreso. **Web** y **Android** te permiten verlos desde otro dispositivo mientras Core está encendido.
 
 ## 1. Por dónde empezar
 
-- **Tengo una cuenta.** Empieza en la wifi de casa. Sigue los [pasos para Android](#5-instalar-la-apk-de-android) o, si el alias está registrado, entra en [VideoCloub Web](https://app.videocloub.com/) con la cuenta completa, por ejemplo `ana@salon`.
+- **Tengo una cuenta.** En la wifi de casa abre [VideoCloub Web](https://app.videocloub.com/) o la [aplicación Android](#5-instalar-la-apk-de-android).
 - **Quiero crear una biblioteca.** Sigue la [guía de instalación de Core](https://videocloub.com/docs/instalacion/) en el ordenador que tiene acceso a los vídeos. Después abre el [panel local](http://127.0.0.1:18765/) en ese mismo equipo. En [Linux y Raspberry Pi](https://videocloub.com/docs/instalacion/#linux-x64-y-arm64) el asistente muestra los paquetes que faltan y pide permiso para instalarlos. Puedes empezar sin registrar un alias.
 - **Quiero entrar desde otra red.** El administrador debe [autorizar el dispositivo](#6-ver-vídeos-fuera-de-casa) para esa cuenta. El navegador y la aplicación Android se autorizan por separado.
 
@@ -12,7 +12,7 @@ VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los arch
 
 [Carpetas y biblioteca](#2-crear-la-biblioteca) · [Reproducción](#3-buscar-y-reproducir) · [Cuentas y perfiles](#4-crear-cuentas-y-proteger-perfiles) · [Android](#5-instalar-la-apk-de-android) · [Acceso exterior](#6-ver-vídeos-fuera-de-casa) · [Ajustes y copias](#7-mantener-la-biblioteca) · [Ayuda](#8-resolver-problemas)
 
-> El panel local administra el servidor. La APK 12 se vincula directamente con Core. Solo el portal web necesita el [registro del alias](https://videocloub.com/docs/instalacion/#registrar-el-hogar).
+> Con la detección local activada, la web y la aplicación buscan tu servidor en casa al abrirse. Si ya hay una sesión válida, se abre la biblioteca.
 
 ## 2. Crear la biblioteca
 
@@ -46,7 +46,7 @@ Un **perfil** separa el progreso y los límites de edad. Una **cuenta** permite 
 1. En casa, configura los perfiles en **Ajustes**. Elige el tipo adulto o infantil y guarda el PIN adulto en un lugar privado.
 2. En el servidor abre [Acceso desde la web](http://127.0.0.1:18765/#/ajustes?seccion=interop&acceso=web). Pulsa **Crear cuenta**. Escribe solo el usuario para usar el hogar actual o elige el primer alias escribiendo `ana@salon`. Si ya creaste la cuenta en el instalador, úsala directamente.
 3. Define la contraseña y elige el perfil. Si es adulto y tienes perfiles activos, confirma con el PIN. Guarda con **Crear cuenta web**.
-4. En Android usa el botón o el QR del panel. Si tienes un alias publicado, también puedes entrar en [app.videocloub.com](https://app.videocloub.com/) con la cuenta completa. Comprueba el perfil y abre un vídeo.
+4. Abre la app o el [reproductor web](https://app.videocloub.com/) en la wifi de casa. Comprueba el nombre del hogar y entra con tu usuario y contraseña. Si el hogar está publicado, también puedes usar la cuenta completa.
 
 ### Qué puede hacer cada persona
 
@@ -56,17 +56,17 @@ Si activas los perfiles después de crear cuentas o cambias su tipo, vuelve al p
 
 ## 5. Instalar la APK de Android
 
-La aplicación **VideoCloub 2.0.0**, compilación **12**, requiere Android 9 o posterior con arquitectura `arm64-v8a` o `x86_64`. Actualiza Android System WebView antes de empezar.
+La aplicación **VideoCloub 2.0.1**, compilación **13**, requiere Android 9 o posterior con arquitectura `arm64-v8a` o `x86_64`. Actualiza Android System WebView antes de empezar.
 
-1. Abre la [publicación oficial en GitHub](https://github.com/pericorl-tech/videocloub-android-release-2.0/releases/tag/v2.0.0) o [descarga la APK firmada](https://github.com/pericorl-tech/videocloub-android-release-2.0/releases/download/v2.0.0/VideoCloub-2.0.0-android.apk). El [portal de acceso](https://app.videocloub.com/videocloub.apk) ofrece el mismo archivo.
+1. [Descarga la APK firmada](https://app.videocloub.com/videocloub.apk).
 2. Abre el archivo en Descargas. Si Android lo pide, permite instalar aplicaciones desde esa fuente solo durante la instalación. Pulsa **Instalar** o **Actualizar** y vuelve a desactivar ese permiso.
-3. Conecta el móvil a la wifi de casa. En Core abre **Ajustes → TV y dispositivos → Acceso desde la web**. Si estás en el móvil pulsa **Abrir en VideoCloub**. Desde otro equipo, escanea con la cámara del móvil el QR de **Vincular Android**. También sirve el QR del instalador de Linux.
-4. Comprueba el nombre del hogar y pulsa **Vincular**. Escribe tu usuario, por ejemplo `ana`, y tu contraseña. La aplicación recuerda el hogar tras la primera entrada. En **Conexión** comprueba que indica **En casa**.
+3. Conecta el móvil a la wifi de casa y abre VideoCloub. Si tienes una instalación anterior o usas otro puerto, escanea el QR de **Ajustes → TV y dispositivos → Acceso desde la web**.
+4. Comprueba el nombre de tu hogar y escribe tu usuario y contraseña. La aplicación recuerda el servidor. En **Conexión** comprueba que indica **En casa**.
 5. Para cambiar de hogar abre el enlace del nuevo servidor y confirma su nombre antes de iniciar sesión. Acepta únicamente enlaces que hayas abierto desde un panel o instalador de confianza.
 
 ### Sin salida a Internet
 
-Si ya tienes Core y la APK 12, puedes vincular el móvil y reproducir archivos locales por wifi. La pantalla HTTPS de Core permite descargar la APK en casa. El QR de la web pública lleva a GitHub. El de tu servidor identifica el hogar y no contiene tu contraseña.
+La aplicación instalada puede reproducir archivos locales por wifi. La web pública necesita Internet para cargar el portal y establecer la conexión. La dirección HTTPS del servidor permite entrar directamente en la red local.
 
 ## 6. Ver vídeos fuera de casa
 
@@ -109,9 +109,9 @@ Consulta [Descargas](https://videocloub.com/descargar/) y compara la versión in
 | El panel local no abre | En el equipo del servidor comprueba que Core esté activo y abre `http://127.0.0.1:18765/`. Desde el móvil esa dirección apunta al propio móvil. |
 | La biblioteca está vacía | Revisa la carpeta, los permisos del servicio y el perfil activo. Prueba la búsqueda de vídeos nuevos. |
 | Hay imagen sin sonido o el vídeo se corta | Prueba otra pista y otro archivo en casa. Comprueba FFmpeg y FFprobe. Si solo ocurre fuera, revisa la subida de la conexión doméstica. |
-| El portal no encuentra mi cuenta | Verifica el alias registrado, la cuenta completa y que Core esté conectado. Confirma la asignación del perfil en casa. |
-| El móvil no detecta el servidor | Actualiza Core y la APK 12. Sal de la wifi de invitados. Abre de nuevo el enlace del panel si cambió el puerto o la IP. |
+| El portal no encuentra mi cuenta | Comprueba que Core esté conectado y que el navegador pueda acceder a la red local. Si el hogar está publicado, escribe usuario@servidor. |
+| El móvil no detecta el servidor | Comprueba la wifi y evita la red de invitados. Si la VPN aísla la red local, permite las conexiones domésticas. Para una instalación anterior, usa el QR de Core. |
 | La autorización no funciona | Compara las referencias de la APK y el navegador. Repite el acceso desde casa, autoriza la correcta y pulsa **Reintentar**. |
 | Android rechaza la actualización | Revisa la arquitectura, el espacio y el origen del paquete. Si hay un conflicto de firma, detén la instalación y consulta al administrador. |
 
-Si necesitas [ayuda](https://videocloub.com/contacto/), indica la versión, el equipo, el tipo de red y el mensaje de error. Oculta nombres personales y direcciones. Nunca adjuntes contraseñas, PIN, claves privadas ni copias de identidad.
+Si necesitas [ayuda](https://videocloub.com/quienes-somos/#contacto), indica la versión, el equipo, el tipo de red y el mensaje de error. Oculta nombres personales y direcciones. Nunca adjuntes contraseñas, PIN, claves privadas ni copias de identidad.

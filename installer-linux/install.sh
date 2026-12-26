@@ -621,7 +621,8 @@ if [[ "$LAN_ENABLED" == yes ]]; then
   LAN_CIDR="$(ip -o -4 addr show scope global | awk -v host="$BIND_HOST" '
     {split($4,a,"/"); if ((host=="0.0.0.0" || a[1]==host) && a[1] ~ /^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.])/) {print $4; exit}}')"
   [[ -n "$LAN_CIDR" ]] || { echo "No se encontró una dirección privada para --host" >&2; exit 2; }
-  LAN_ARGS=" --lan $LAN_CIDR"
+  # El navegador puede seguir conectado por WebRTC mientras la APK usa WireGuard.
+  LAN_ARGS=" --lan $LAN_CIDR --udp-port 28765 --ice-port 28766 --no-port-mapping"
 fi
 
 # Descarga y verificación SHA-256 del paquete oficial

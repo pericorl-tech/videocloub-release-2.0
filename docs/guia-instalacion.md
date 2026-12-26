@@ -1,27 +1,27 @@
-# Instalar VideoCloub 2.0.0
+# Instalar VideoCloub 2.0.1
 
 Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 64 bits que tenga acceso a los vídeos. Para entrar en una biblioteca existente basta con [Web](https://app.videocloub.com/) o la [APK para Android](https://videocloub.com/docs/manual/#5-instalar-la-apk-de-android). El ZIP de Web está destinado a quien administra el portal.
 
-> **Si ya tienes la versión 2.0.0**, descarga de nuevo Core y actualiza la APK a la compilación 12. El número de versión se mantiene. Conserva los datos y la identidad del hogar. La vinculación automática necesita ambos componentes actualizados.
+> Si ya tienes la aplicación, instala la APK 13 sobre la versión anterior para conservar los datos. La búsqueda automática requiere un Core con descubrimiento local. Con las instalaciones anteriores puedes seguir usando el QR.
 
 ## Antes de instalar
 
 - En Linux el asistente ofrece instalar FFmpeg y FFprobe si faltan. En Windows o al extraer Core manualmente, comprueba que `ffmpeg -version` y `ffprobe -version` funcionan antes de empezar.
-- Elige una carpeta de vídeos que pueda leer el usuario del servicio. Reserva el puerto local `18765` para Core. La APK 12 también admite otros puertos mediante el QR.
-- Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.0](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.0). Si una suma difiere, interrumpe la instalación.
+- Reserva el puerto local `18765` para Core. Para vincular Android con otro puerto, usa el QR de la instalación.
+- Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.1](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.1). Si una suma difiere, interrumpe la instalación.
 - Esta guía parte de una instalación nueva. Conserva tus archivos y las copias anteriores por separado.
 
 ## Windows x64
 
-1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/VideoCloub-Setup-2.0.0-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
+1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/VideoCloub-Setup-2.0.1-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
 2. Compara los 64 caracteres del resultado con la fila del mismo nombre en `SHA256SUMS.txt`. El instalador carece de firma Authenticode y Windows puede mostrar un aviso de editor desconocido.
 3. Ejecuta el instalador y abre VideoCloub 2 desde Inicio. Comprueba el [panel local](http://127.0.0.1:18765/).
 
 ```powershell
-Get-FileHash .\VideoCloub-Setup-2.0.0-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\VideoCloub-Setup-2.0.1-windows-amd64.exe -Algorithm SHA256
 ```
 
-Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/videocloub-2.0.0-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
+Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/videocloub-2.0.1-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
 
 ## Linux x64 y ARM64
 
@@ -29,10 +29,10 @@ En Debian, Ubuntu y Raspberry Pi OS de 64 bits, usa el asistente de Linux. Neces
 
 ### 1. Descargar y verificar
 
-Guarda [install-linux.sh](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/install-linux.sh) y [SHA256SUMS.txt](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0/SHA256SUMS.txt) juntos en una carpeta vacía. Si falta `curl`, usa el navegador o copia ambos archivos desde otro equipo. Si ya tienes `curl`, puedes descargarlos desde la terminal.
+Guarda [install-linux.sh](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/install-linux.sh) y [SHA256SUMS.txt](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/SHA256SUMS.txt) juntos en una carpeta vacía. Si falta `curl`, usa el navegador o copia ambos archivos desde otro equipo. Si ya tienes `curl`, puedes descargarlos desde la terminal.
 
 ```bash
-base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0
+base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1
 curl -fLO "$base/install-linux.sh"
 curl -fLO "$base/SHA256SUMS.txt"
 ```
@@ -48,7 +48,7 @@ grep '  install-linux.sh$' SHA256SUMS.txt | sha256sum -c -
 Para una Raspberry Pi o un servidor doméstico ejecuta el siguiente comando. Conserva el puerto 18765. Elige HTTPS si quieres entrar desde otro dispositivo de casa y acepta el inicio automático con systemd.
 
 ```bash
-bash install-linux.sh --version v2.0.0 --system --server
+bash install-linux.sh --version v2.0.1 --system --server
 ```
 
 Para instalar solo en tu cuenta sustituye `--system` por `--user`. Para escritorio usa `--desktop` en lugar de `--server`. Si quieres consultar el plan sin modificar el equipo, añade `--check` y, para incluir HTTPS, `--host 0.0.0.0`.
@@ -100,15 +100,15 @@ Dentro de la red, abre la dirección HTTPS del servidor, por ejemplo `https://19
 ## Vincular Android
 
 1. Activa HTTPS para la red de casa y conecta el móvil a la misma wifi. Si aún no tienes cuenta, créala en [Acceso desde la web](http://127.0.0.1:18765/#/ajustes?seccion=interop&acceso=web).
-2. Instala la [APK 12 firmada](https://github.com/pericorl-tech/videocloub-android-release-2.0/releases/download/v2.0.0/VideoCloub-2.0.0-android.apk). También puedes descargarla desde la pantalla de entrada HTTPS de Core, debajo de **Entrar**.
-3. Escanea con la cámara el QR del instalador o del panel **Ajustes → TV y dispositivos → Acceso desde la web**. Si estás en el panel desde el móvil, pulsa **Abrir en VideoCloub**.
-4. Confirma el hogar y entra con tu usuario y contraseña. Core firma y renueva la ficha automáticamente. No hace falta contactar con el editor ni publicar el alias. El [acceso desde fuera](https://videocloub.com/docs/manual/#6-ver-vídeos-fuera-de-casa) requiere tu autorización para cada dispositivo.
+2. Instala la [APK 13 firmada](https://app.videocloub.com/videocloub.apk).
+3. Abre VideoCloub en la wifi de casa. La aplicación busca el servidor automáticamente. En instalaciones anteriores, escanea el QR del instalador o de **Ajustes → TV y dispositivos → Acceso desde la web**.
+4. Comprueba el nombre del hogar y entra con tu usuario y contraseña. El [acceso desde fuera](https://videocloub.com/docs/manual/#6-ver-vídeos-fuera-de-casa) requiere autorización para cada dispositivo.
 
 ## Registrar el hogar
 
-Este paso es opcional. Se necesita para buscar el alias desde [app.videocloub.com](https://app.videocloub.com/) o mantener la compatibilidad con la APK 11. Puedes usar la APK 12 y el navegador por IP sin este trámite.
+El registro permite buscar por alias desde un dispositivo nuevo o usar la APK 11. En una instalación con detección local puedes abrir [VideoCloub Web](https://app.videocloub.com/) desde casa sin publicar el alias.
 
-1. Acuerda un alias con el editor mediante [Contacto](https://videocloub.com/contacto/). Comparte únicamente el alias, la clave pública obtenida en el paso anterior y el certificado público `data/secrets/lan.crt` del directorio de datos.
+1. Acuerda un alias con el editor mediante [Contacto](https://videocloub.com/quienes-somos/#contacto). Comparte únicamente el alias, la clave pública obtenida en el paso anterior y el certificado público `data/secrets/lan.crt` del directorio de datos.
 2. Guarda en una carpeta la ficha del hogar y la interfaz firmada que recibas. Sustituye la ruta y el alias `salon` del ejemplo y ejecuta los comandos siguientes con la misma cuenta del servicio.
 3. Comprueba que la importación termina correctamente. En [Acceso desde la web](http://127.0.0.1:18765/#/ajustes?seccion=interop&acceso=web) crea una cuenta con ese alias y sigue el [manual de cuentas](https://videocloub.com/docs/manual/#4-crear-cuentas-y-proteger-perfiles).
 4. Comprueba el acceso por el portal. Si cambia el certificado, solicita la actualización de la ficha pública con la misma identidad.

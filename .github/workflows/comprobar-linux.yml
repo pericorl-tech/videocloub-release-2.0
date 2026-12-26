@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.0
+          base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1
           for file in install-linux.sh SHA256SUMS.txt manifest-latest.json; do
             curl -fsSLO --retry 3 "$base/$file"
           done
@@ -31,7 +31,7 @@ jobs:
           python3 - <<'PY'
           import hashlib, json, pathlib
           m = json.loads(pathlib.Path("manifest-latest.json").read_text())
-          assert m["tag"] == "v2.0.0"
+          assert m["tag"] == "v2.0.1"
           f = pathlib.Path("install-linux.sh")
           a = m["artifacts"][f.name]
           assert a["size"] == f.stat().st_size
@@ -44,7 +44,7 @@ jobs:
           docker run --rm -i -v "$PWD/install-linux.sh:/install.sh:ro" debian:trixie-slim bash -se <<'DEBIAN'
           {
           set -euo pipefail
-          args=(--server --system --no-systemd --version v2.0.0 --host 0.0.0.0)
+          args=(--server --system --no-systemd --version v2.0.1 --host 0.0.0.0)
           apt-get update -qq
           dpkg-query -W >/tmp/antes
           bash /install.sh "${args[@]}" --check
@@ -54,7 +54,7 @@ jobs:
           bash /install.sh "${args[@]}" --yes --accept-dependencies
           ffmpeg -version
           ffprobe -version
-          videocloub-2 --version | grep -F '2.0.0'
+          videocloub-2 --version | grep -F '2.0.1'
           videocloub-2 hogar >/tmp/core.log 2>&1 &
           pid=$!
           for n in {1..30}; do
