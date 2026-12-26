@@ -13,12 +13,14 @@ Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 6
 
 ## Windows x64
 
-1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/VideoCloub-Setup-2.0.1-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
+El instalador `winfix.1` corrige el arranque en carpetas con espacios. Si apareció `ERR_CONNECTION_REFUSED`, cierra VideoCloub e instala la corrección en la misma carpeta.
+
+1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/VideoCloub-Setup-2.0.1-winfix.1-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
 2. Compara los 64 caracteres del resultado con la fila del mismo nombre en `SHA256SUMS.txt`. El instalador carece de firma Authenticode y Windows puede mostrar un aviso de editor desconocido.
 3. Ejecuta el instalador y abre VideoCloub 2 desde Inicio. Comprueba el [panel local](http://127.0.0.1:18765/).
 
 ```powershell
-Get-FileHash .\VideoCloub-Setup-2.0.1-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\VideoCloub-Setup-2.0.1-winfix.1-windows-amd64.exe -Algorithm SHA256
 ```
 
 Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.1/videocloub-2.0.1-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
