@@ -1,6 +1,6 @@
 # Instalar VideoCloub 2.0.1
 
-Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 64 bits que tenga acceso a los vídeos. Para entrar en una biblioteca existente basta con [Web](https://app.videocloub.com/) o la [APK para Android](https://videocloub.com/docs/manual/#5-instalar-la-apk-de-android). El ZIP de Web está destinado a quien administra el portal.
+Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 64 bits que tenga acceso a los vídeos. Para entrar en una biblioteca existente basta con [Web](https://app.videocloub.com/) o la [APK para Android](https://videocloub.com/docs/manual/#5-instalar-la-apk-de-android).
 
 > Si ya tienes la aplicación, instala la APK 13 sobre la versión anterior para conservar los datos. La búsqueda automática requiere un Core con descubrimiento local. Con las instalaciones anteriores puedes seguir usando el QR.
 

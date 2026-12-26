@@ -34,4 +34,4 @@ Sigue la [guía de instalación](https://videocloub.com/docs/instalacion/). Abre
 
 ## VideoCloub 2.0.1
 
-[Core](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.1) · [Web](https://github.com/pericorl-tech/videocloub-web-release-2.0/releases/tag/v2.0.1) · [Android](https://github.com/pericorl-tech/videocloub-android-release-2.0/releases/tag/v2.0.1) · [Web oficial](https://videocloub.com/) · [Ayuda](https://videocloub.com/quienes-somos/#contacto)
+[Core](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.1) · [Abrir Web](https://app.videocloub.com/) · [Android](https://github.com/pericorl-tech/videocloub-android-release-2.0/releases/tag/v2.0.1) · [Web oficial](https://videocloub.com/) · [Ayuda](https://videocloub.com/quienes-somos/#contacto)
