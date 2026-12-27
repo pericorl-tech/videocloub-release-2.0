@@ -1,4 +1,4 @@
-# Manual de usuario de VideoCloub 2.0.1
+# Manual de usuario de VideoCloub 2.0.2
 
 VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los archivos y guarda el progreso. **Web** y **Android** te permiten verlos desde otro dispositivo mientras Core está encendido.
 
@@ -56,7 +56,7 @@ Si activas los perfiles después de crear cuentas o cambias su tipo, vuelve al p
 
 ## 5. Instalar la APK de Android
 
-La aplicación **VideoCloub 2.0.1**, compilación **13**, requiere Android 9 o posterior con arquitectura `arm64-v8a` o `x86_64`. Actualiza Android System WebView antes de empezar.
+La aplicación **VideoCloub 2.0.2**, compilación **15**, requiere Android 9 o posterior con arquitectura `arm64-v8a` o `x86_64`. Actualiza Android System WebView antes de empezar.
 
 1. [Descarga la APK firmada](https://app.videocloub.com/videocloub.apk).
 2. Abre el archivo en Descargas. Si Android lo pide, permite instalar aplicaciones desde esa fuente solo durante la instalación. Pulsa **Instalar** o **Actualizar** y vuelve a desactivar ese permiso.
@@ -92,7 +92,9 @@ Antes de actualizar, guarda una copia de la biblioteca y los ajustes desde el pa
 
 Comprueba en **Ajustes** el espacio disponible, los discos montados y el acceso a tus fuentes. Antes de desconectar un disco, detén cualquier reproducción que dependa de él. Guarda por separado las claves y credenciales de los proveedores que utilices.
 
-Desde un perfil adulto en casa, entra en **Ajustes → Plugins**. Descarga un paquete `.vcp` del [catálogo oficial](https://videocloub.com/plugins/), revisa el editor y los permisos y habilítalo. [Interconexión de Bibliotecas](https://videocloub.com/docs/interconexion-bibliotecas/) necesita además su propio servicio.
+Desde un perfil adulto en casa, entra en **Ajustes → Plugins**. Selecciona un paquete `.vcp` o `.zip` del [catálogo oficial](https://videocloub.com/plugins/) o de un desarrollador de confianza. En **Instalar plugin** se muestran el firmante y los permisos. En la primera instalación de un plugin de terceros con firma válida, la confianza y los permisos disponibles aparecen marcados. Compara la huella con la del desarrollador, desmarca los opcionales que quieras excluir y pulsa **Aceptar, instalar y activar**.
+
+La confianza se limita a ese plugin y esa clave. Si cambia el firmante, revisa las dos huellas antes de autorizar el cambio. Los paquetes sin firma siguen en modo restringido. [Interconexión de Bibliotecas](https://videocloub.com/docs/interconexion-bibliotecas/) necesita además su propio servicio.
 
 ### Gemini Decision para muchas consultas
 
