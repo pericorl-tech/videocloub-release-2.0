@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() { echo "Uso: $0 --user|--system --yes (conserva los datos)"; }
-scope= confirm=no
+scope='' confirm=no
 while (($#)); do
   case "$1" in
     --user|--system) [[ -z "$scope" ]] || { usage >&2; exit 2; }; scope=$1 ;;
@@ -37,7 +37,48 @@ if [[ -L "$prefix" || ( -e "$prefix" && ! -d "$prefix" ) ||
   echo "Ruta de instalación no reconocida: $prefix" >&2; exit 3
 fi
 
+remove_firewall_helper() {
+  local uid=$1 name file
+  local -a admin=()
+  [[ "$uid" =~ ^[1-9][0-9]*$ ]] || return 0
+  name="videocloub-ufw-$uid"
+  for file in "/etc/systemd/system/$name.socket" "/etc/systemd/system/$name@.service"; do
+    [[ -f "$file" && ! -L "$file" && "$(head -1 "$file")" == "# VideoCloub UFW $uid" ]] || return 0
+  done
+  if (( EUID != 0 )); then admin=(sudo); fi
+  if [[ -S "/run/$name.sock" ]] && ! /usr/bin/python3 -I - "$name" <<'PY'
+import json, socket, sys
+def request(action):
+    with socket.socket(socket.AF_UNIX) as channel:
+        channel.settimeout(20)
+        channel.connect("/run/" + sys.argv[1] + ".sock")
+        channel.sendall((action + "\n").encode("ascii"))
+        return json.loads(channel.makefile("rb").readline(2048))
+state = request("check")
+if "managed" in state.get("ports", {}).values():
+    state = request("close " + state["scope"])
+if state.get("state") in {"error", "changed"} or "managed" in state.get("ports", {}).values():
+    sys.exit(1)
+PY
+  then
+    echo "No se pudieron comprobar las reglas locales de Bibliotecas. Revisa UFW." >&2
+  fi
+  "${admin[@]}" systemctl disable --now "$name.socket"
+  "${admin[@]}" rm -- "/etc/systemd/system/$name.socket" "/etc/systemd/system/$name@.service" "/usr/local/lib/$name.py"
+  "${admin[@]}" systemctl daemon-reload
+}
+
+if [[ "$scope" == --user ]]; then
+  remove_firewall_helper "$EUID"
+fi
+
 if [[ -f "$unit" && ! -L "$unit" ]] && grep -Fq -- "ExecStart=$launcher hogar " "$unit"; then
+  if [[ "$scope" == --system ]]; then
+    account=$(systemctl show "${unit##*/}" -p User --value)
+    if [[ "$account" == videocloub2 || "$account" == videocloub2-core ]]; then
+      remove_firewall_helper "$(id -u "$account")"
+    fi
+  fi
   "${ctl[@]}" disable --now "${unit##*/}"
   rm -- "$unit"
   "${ctl[@]}" daemon-reload
