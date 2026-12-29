@@ -23,6 +23,7 @@ REPO="${VIDEOCLOUB_RELEASE_REPO:-pericorl-tech/videocloub-release-2.0}"
 VERSION=""
 NON_INTERACTIVE=0
 CHECK_ONLY=no
+UPDATE_ONLY=no
 ACCEPT_DEPS=no
 
 # Valores que el asistente puede ajustar o recibir por flags
@@ -35,6 +36,7 @@ ENABLE_LINGER=""      # yes | no
 INSTALL_APP_MENU=""   # yes | no
 CREATE_DESKTOP_ICON="" # yes | no
 INSTALL_FFMPEG="yes"  # yes | no
+LIBRARIES_UFW=no
 CONFIGURE_UFW=""      # yes | no
 
 usage() {
@@ -43,6 +45,7 @@ Instalador oficial de VideoCloub para Linux (Ubuntu / Debian / Raspberry Pi OS)
 
 Opciones:
   --version <vX.Y.Z>    Instalar una versión específica (por defecto: última release)
+  --update              Actualizar solo el programa de una instalación existente
   --user                Instalar en modo usuario (~/.local/opt/videocloub-2, sin sudo)
   --system              Instalar en modo sistema (/opt/videocloub-2, requiere sudo/root)
   --desktop             Perfil Escritorio (crea ventana de aplicación y lanzador .desktop)
@@ -51,6 +54,7 @@ Opciones:
   --port <puerto>       Puerto HTTP (por defecto: 18765)
   --with-systemd        Activar servicio automático systemd
   --no-systemd          No configurar servicio systemd
+  --libraries-ufw       Autorizar en instalación de usuario el asistente de UFW de Bibliotecas
   --no-ffmpeg           Omitir FFmpeg y FFprobe (puede limitar la reproducción)
   --desktop-icon        Crear también acceso directo en el Escritorio (modo --desktop)
   --check               Mostrar el plan sin instalar ni modificar el equipo
@@ -63,6 +67,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --version) VERSION="${2:?Falta valor para --version}"; shift 2 ;;
+    --update) UPDATE_ONLY=yes; shift ;;
     --user) INSTALL_SCOPE="user"; shift ;;
     --system) INSTALL_SCOPE="system"; shift ;;
     --desktop) PROFILE="desktop"; shift ;;
@@ -71,6 +76,7 @@ while [[ $# -gt 0 ]]; do
     --port) PORT="${2:?Falta valor para --port}"; shift 2 ;;
     --with-systemd) ENABLE_SYSTEMD="yes"; shift ;;
     --no-systemd) ENABLE_SYSTEMD="no"; shift ;;
+    --libraries-ufw) LIBRARIES_UFW=yes; shift ;;
     --no-ffmpeg) INSTALL_FFMPEG="no"; shift ;;
     --desktop-icon) CREATE_DESKTOP_ICON="yes"; shift ;;
     --accept-dependencies) ACCEPT_DEPS=yes; shift ;;
@@ -198,6 +204,80 @@ run_as_root() {
   fi
 }
 
+# El panel no ejecuta sudo. systemd ofrece tres operaciones fijas a la cuenta del Core.
+install_libraries_firewall() (
+  set -eu
+  local uid=$1 worker=$2 name target tmp
+  [[ "$uid" =~ ^[1-9][0-9]*$ ]] || return 1
+  name="videocloub-ufw-$uid"
+  target="/usr/local/lib/$name.py"
+  tmp="$(run_as_root mktemp -d /run/videocloub-ufw-XXXXXXXX)" || return 1
+  trap 'run_as_root rm -f -- "$tmp/helper.py" "$tmp/$name.socket" "$tmp/$name@.service"; run_as_root rmdir "$tmp"' EXIT
+  # Una instalación de usuario puede cambiar su paquete. Comprobar la copia privada antes de autorizarla.
+  run_as_root install -m 0644 "$worker" "$tmp/helper.py" || return 1
+  local digest
+  digest="$(run_as_root sha256sum "$tmp/helper.py")" || return 1
+  [[ "${digest%% *}" == "2533445ebc1e47b0888103b67f3d21eda46a6feeb8150b618a48e329729930c1" ]] || return 1
+  run_as_root tee "$tmp/$name.socket" >/dev/null <<EOF || return 1
+# VideoCloub UFW $uid
+[Socket]
+ListenStream=/run/$name.sock
+SocketUser=$uid
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
+EOF
+  run_as_root tee "$tmp/$name@.service" >/dev/null <<EOF || return 1
+# VideoCloub UFW $uid
+[Service]
+Type=oneshot
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+ExecStart=/usr/bin/python3 -I -B $target $uid
+TimeoutStartSec=25s
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=full
+ReadWritePaths=/etc/ufw
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+EOF
+  local unit
+  for unit in "$name.socket" "$name@.service"; do
+    if [[ -e "/etc/systemd/system/$unit" || -L "/etc/systemd/system/$unit" ]]; then
+      [[ ! -L "/etc/systemd/system/$unit" && "$(head -1 "/etc/systemd/system/$unit")" == "# VideoCloub UFW $uid" ]] || return 1
+    fi
+  done
+  run_as_root install -D -m 0644 "$tmp/helper.py" "$target" || return 1
+  run_as_root install -m 0644 "$tmp/$name.socket" "$tmp/$name@.service" /etc/systemd/system/ || return 1
+  run_as_root systemctl daemon-reload || return 1
+  run_as_root systemctl enable --now "$name.socket"
+)
+
+prepare_libraries_firewall() {
+  local uid account
+  [[ "$HAS_SYSTEMD" == 1 && -x /usr/sbin/ufw && -x /usr/bin/python3 ]] || return 0
+  if [[ "$INSTALL_SCOPE" == system ]]; then
+    [[ -f "$UNIT_PATH" ]] || return 0
+    account="$(systemctl show "$UNIT" -p User --value)" || return 0
+    [[ "$account" == videocloub2 || "$account" == videocloub2-core ]] || return 0
+    uid="$(id -u "$account")" || return 0
+  else
+    uid="$(id -u)"
+    if [[ "$LIBRARIES_UFW" != yes && ! -f "/etc/systemd/system/videocloub-ufw-$uid.socket" ]]; then
+      [[ "$NON_INTERACTIVE" == 0 ]] && has_tty || return 0
+      [[ "$(ask_yes_no "¿Permitir que el panel gestione los dos puertos locales de Bibliotecas en UFW? Requiere autorización de administrador." "yes")" == yes ]] || return 0
+    fi
+  fi
+  install_libraries_firewall "$uid" "$INSTALL_DIR/deploy/libraries-firewall.py" ||
+    echo "No se pudo preparar el asistente de UFW. Bibliotecas seguirá disponible sin gestión del cortafuegos." >&2
+}
+
 # Solo desde consola, contra el servicio de este equipo. Sin proxy, redirecciones,
 # archivos de configuración de curl ni credenciales en argumentos de procesos.
 local_core() {
@@ -281,12 +361,36 @@ prepare_media() {
     echo "Se mantienen las carpetas existentes. Comprueba sus permisos en el asistente de biblioteca."
     return 0
   fi
-  echo "En /srv/media se crearán peliculas y series. Podrá copiar archivos $owner y leerlos $SERVICE_USER."
+  echo "En /srv/media se crearán peliculas y series. $owner y el servicio $SERVICE_USER podrán leer y escribir en ambas carpetas para importar vídeos."
   [[ "$(ask_yes_no "¿Crear estas carpetas?" yes)" == yes ]] || return 0
   # Crear sólo si la ruta sigue libre. La cuenta de copia no controla el directorio padre.
   run_as_root mkdir -m 755 /srv/media || return 1
-  run_as_root install -d -o "$owner" -g "$SERVICE_USER" -m 2750 /srv/media/peliculas /srv/media/series || return 1
+  run_as_root install -d -o "$owner" -g "$SERVICE_USER" -m 2770 /srv/media/peliculas /srv/media/series || return 1
   echo "En la bienvenida elige «Usar /srv/media». Copia los vídeos con lectura para el grupo."
+}
+
+media_write_paths() {
+  # Solo las dos carpetas gestionadas, bajo padres que nadie salvo root pueda cambiar.
+  local path mode
+  MEDIA_WRITE_PATHS=""
+  for path in /srv /srv/media; do
+    [[ -d "$path" && ! -L "$path" && "$(stat -c '%u' "$path")" == 0 ]] || return 0
+    mode="$(stat -c '%a' "$path")" || return 1
+    (( (8#$mode & 0022) == 0 )) || return 0
+  done
+  for path in /srv/media/peliculas /srv/media/series; do
+    [[ -d "$path" && ! -L "$path" && "$(stat -c '%G' "$path")" == "$SERVICE_USER" ]] || continue
+    mode="$(stat -c '%a' "$path")" || return 1
+    if [[ "$mode" == 2750 && "$NON_INTERACTIVE" == 0 ]]; then
+      if [[ "$(ask_yes_no "¿Permitir que VideoCloub escriba en $path para importar vídeos?" no)" == yes ]]; then
+        run_as_root chmod 2770 "$path" || return 1
+        mode=2770
+      fi
+    fi
+    if [[ "$mode" == 2770 ]]; then
+      MEDIA_WRITE_PATHS+=" -$path"
+    fi
+  done
 }
 
 # El servicio integrado sólo puede ejecutar los dos binarios del sistema.
@@ -310,7 +414,7 @@ CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 check_dependencies() {
   PACKAGES=()
   local tool
-  for tool in uname sha256sum stat env mkdir rm chmod chown ln mktemp head cut tee id install sleep; do
+  for tool in uname sha256sum sort stat env mkdir rm mv chmod chown ln mktemp head cut tee id install sleep; do
     if ! command -v "$tool" >/dev/null; then
       PACKAGES+=(coreutils)
       break
@@ -493,7 +597,21 @@ echo ""
 # ---------------------------------------------------------------------------
 # Asistente interactivo de configuración
 # ---------------------------------------------------------------------------
-if [[ -z "$PROFILE" ]]; then
+# Detectar antes de proponer los valores de una instalación nueva. No crear un
+# segundo hogar por ejecutar sin sudo el instalador de una unidad de sistema.
+if [[ -z "$INSTALL_SCOPE" ]]; then
+  if [[ -d /opt/videocloub-2 && -d "$HOME/.local/opt/videocloub-2" ]]; then
+    echo "Hay dos instalaciones. Elige --user o --system para actualizar una de ellas." >&2
+    exit 2
+  elif [[ -d /opt/videocloub-2 ]]; then
+    INSTALL_SCOPE=system
+  elif [[ -d "$HOME/.local/opt/videocloub-2" ]]; then
+    INSTALL_SCOPE=user
+  fi
+fi
+if [[ -z "$PROFILE" && "$UPDATE_ONLY" != yes &&
+      ! ( "$INSTALL_SCOPE" == system && -d /opt/videocloub-2 ) &&
+      ! ( "$INSTALL_SCOPE" == user && -d "$HOME/.local/opt/videocloub-2" ) ]]; then
   if [[ "$NON_INTERACTIVE" -eq 1 ]] || ! has_tty; then
     PROFILE="$DETECTED_PROFILE"
   else
@@ -528,6 +646,34 @@ if [[ -z "$INSTALL_SCOPE" ]]; then
     fi
     echo ""
   fi
+fi
+
+if [[ "$INSTALL_SCOPE" == system ]]; then
+  INSTALL_DIR=/opt/videocloub-2
+  BIN_LINK=/usr/local/bin/videocloub-2
+  UNIT=videocloub-2-server.service
+  UNIT_PATH=/etc/systemd/system/$UNIT
+  as_owner() { run_as_root "$@"; }
+else
+  INSTALL_DIR="$HOME/.local/opt/videocloub-2"
+  BIN_LINK="$HOME/.local/bin/videocloub-2"
+  UNIT=videocloub-2.service
+  UNIT_PATH="$HOME/.config/systemd/user/$UNIT"
+  as_owner() { "$@"; }
+fi
+if [[ -e "$INSTALL_DIR" || -L "$INSTALL_DIR" ]]; then
+  UPDATE_ONLY=yes
+  if [[ -L "$INSTALL_DIR" || -L "$INSTALL_DIR/videocloub" || -L "$INSTALL_DIR/_internal" ||
+        ! -x "$INSTALL_DIR/videocloub" || ! -d "$INSTALL_DIR/_internal" ||
+        ! -L "$BIN_LINK" || ! "$BIN_LINK" -ef "$INSTALL_DIR/videocloub" ]]; then
+    echo "La instalación o su enlace no corresponden a VideoCloub. No se modificarán." >&2
+    exit 1
+  fi
+  # En una actualización no se reescriben la unidad, las rutas, la LAN ni el lanzador.
+  PORT=18765 BIND_HOST=127.0.0.1 ENABLE_SYSTEMD=no INSTALL_APP_MENU=no PROFILE=server
+elif [[ "$UPDATE_ONLY" == yes || -e "$BIN_LINK" || -L "$BIN_LINK" || -e "$UNIT_PATH" ]]; then
+  echo "No hay una instalación completa en $INSTALL_DIR. Revisa el ámbito y el enlace." >&2
+  exit 1
 fi
 
 if [[ -z "$PORT" ]]; then
@@ -589,19 +735,25 @@ if [[ "$HAS_UFW" -eq 1 && "$LAN_ENABLED" == yes && -z "$CONFIGURE_UFW" ]]; then
 fi
 
 echo ""
-echo "Resumen de instalación de VideoCloub ${VERSION:-2.x} para ${ARCH}:"
-echo "  - Perfil           : $([[ "$PROFILE" == server ]] && echo "Servidor" || echo "Escritorio")"
-echo "  - Ámbito           : $([[ "$INSTALL_SCOPE" == system ]] && echo "Todo el equipo" || echo "Usuario actual")"
-echo "  - Puerto           : ${PORT}"
-echo "  - HTTPS doméstico  : $([[ "$LAN_ENABLED" == yes ]] && echo "sí" || echo "no")"
-if [[ "$INSTALL_FFMPEG" == no ]]; then
-  echo "  - Se omitirá FFmpeg. Pueden fallar el análisis y la reproducción."
+if [[ "$UPDATE_ONLY" == yes ]]; then
+  echo "Actualización de $INSTALL_DIR a ${VERSION:-la última versión 2.x}."
+  echo "Se conservan los datos, el puerto, la red y la configuración del servicio."
+  echo "Si el servicio está activo, se reiniciará para verificar la versión."
+else
+  echo "Resumen de instalación de VideoCloub ${VERSION:-2.x} para ${ARCH}:"
+  echo "  - Perfil           : $([[ "$PROFILE" == server ]] && echo "Servidor" || echo "Escritorio")"
+  echo "  - Ámbito           : $([[ "$INSTALL_SCOPE" == system ]] && echo "Todo el equipo" || echo "Usuario actual")"
+  echo "  - Puerto           : ${PORT}"
+  echo "  - HTTPS doméstico  : $([[ "$LAN_ENABLED" == yes ]] && echo "sí" || echo "no")"
+  if [[ "$INSTALL_FFMPEG" == no ]]; then
+    echo "  - Se omitirá FFmpeg. Pueden fallar el análisis y la reproducción."
+  fi
+  echo "  - Inicio automático: $([[ "$ENABLE_SYSTEMD" == yes ]] && echo "sí" || echo "no")"
+  if [[ "$PROFILE" == "desktop" ]]; then
+    echo "  - Ventana de app   : Menú=${INSTALL_APP_MENU}, Escritorio=${CREATE_DESKTOP_ICON:-no}"
+  fi
+  echo ""
 fi
-echo "  - Inicio automático: $([[ "$ENABLE_SYSTEMD" == yes ]] && echo "sí" || echo "no")"
-if [[ "$PROFILE" == "desktop" ]]; then
-  echo "  - Ventana de app   : Menú=${INSTALL_APP_MENU}, Escritorio=${CREATE_DESKTOP_ICON:-no}"
-fi
-echo ""
 
 # ---------------------------------------------------------------------------
 # Detectar y confirmar antes de descargar o reemplazar una instalación.
@@ -647,6 +799,23 @@ BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
 VER_NO_V="${VERSION#v}"
 ARCHIVE_NAME="videocloub-${VER_NO_V}-linux-${ARCH}.tar.gz"
 
+if [[ "$UPDATE_ONLY" == yes ]]; then
+  installed="$("$INSTALL_DIR/videocloub" --version | grep -E '^  version: 2[.][0-9]+[.][0-9]+(-[A-Za-z0-9.]+)?$' || true)"
+  installed="${installed#  version: }"
+  if [[ -z "$installed" || "$installed" == *$'\n'* ]]; then
+    echo "No se pudo confirmar la versión instalada. Se conserva el programa." >&2
+    exit 1
+  fi
+  if [[ "$installed" == "$VER_NO_V" ]]; then
+    echo "VideoCloub $VERSION ya está instalado."
+    exit 0
+  fi
+  if ! printf '%s\n' "$installed" "$VER_NO_V" | sort -VC; then
+    echo "La versión instalada ($installed) es posterior a $VER_NO_V. Se cancela la actualización." >&2
+    exit 1
+  fi
+fi
+
 echo "-> Descargando SHA256SUMS.txt y ${ARCHIVE_NAME} (${VERSION})..."
 curl --proto '=https' --tlsv1.2 -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 curl --proto '=https' --tlsv1.2 -fL --progress-bar "${BASE_URL}/${ARCHIVE_NAME}" -o "${TMP_DIR}/${ARCHIVE_NAME}"
@@ -654,32 +823,76 @@ curl --proto '=https' --tlsv1.2 -fL --progress-bar "${BASE_URL}/${ARCHIVE_NAME}"
 echo "-> Verificando integridad criptográfica SHA-256..."
 (
   cd "$TMP_DIR"
-  grep -F "  ${ARCHIVE_NAME}" SHA256SUMS.txt | sha256sum -c -
+  expected="$(while read -r hash file; do
+    if [[ "$file" == "$ARCHIVE_NAME" ]]; then echo "$hash"; fi
+  done < SHA256SUMS.txt)"
+  [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]] || { echo "Suma ausente o ambigua." >&2; exit 1; }
+  printf '%s  %s\n' "$expected" "$ARCHIVE_NAME" | sha256sum -c -
 )
 
 # ---------------------------------------------------------------------------
 # Extracción e instalación del binario
 # ---------------------------------------------------------------------------
-if [[ "$INSTALL_SCOPE" == "system" ]]; then
-  INSTALL_DIR="/opt/videocloub-2"
-  BIN_LINK="/usr/local/bin/videocloub-2"
-  echo "-> Instalando en ${INSTALL_DIR}..."
-  run_as_root rm -rf "$INSTALL_DIR"
-  run_as_root mkdir -p "$INSTALL_DIR"
-  run_as_root tar --no-same-owner --no-same-permissions -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$INSTALL_DIR" --strip-components=1
-  run_as_root chmod 755 "${INSTALL_DIR}/videocloub"
-  run_as_root ln -sf "${INSTALL_DIR}/videocloub" "$BIN_LINK"
-else
-  INSTALL_DIR="${HOME}/.local/opt/videocloub-2"
-  BIN_DIR="${HOME}/.local/bin"
-  BIN_LINK="${BIN_DIR}/videocloub-2"
-  echo "-> Instalando en ${INSTALL_DIR}..."
-  rm -rf "$INSTALL_DIR"
-  mkdir -p "$INSTALL_DIR" "$BIN_DIR"
-  tar --no-same-owner --no-same-permissions -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$INSTALL_DIR" --strip-components=1
-  chmod 755 "${INSTALL_DIR}/videocloub"
-  ln -sf "${INSTALL_DIR}/videocloub" "$BIN_LINK"
+# Mismo sistema de archivos que el destino. Un fallo de tar nunca afecta al hogar.
+as_owner mkdir -p "${INSTALL_DIR%/*}" "${BIN_LINK%/*}"
+STAGE="$(as_owner mktemp -d "${INSTALL_DIR%/*}/.vc-install-XXXXXXXX")"
+cleanup_install() {
+  rm -rf -- "$TMP_DIR"
+  if [[ -n "$STAGE" ]]; then as_owner rm -rf -- "$STAGE"; fi
+}
+trap cleanup_install EXIT
+CANDIDATE="$STAGE/bundle"
+as_owner mkdir -m 755 "$CANDIDATE"
+as_owner tar --no-same-owner --no-same-permissions -xzf "$TMP_DIR/$ARCHIVE_NAME" -C "$CANDIDATE" --strip-components=1
+for tool in videocloub vc-direct; do
+  if ! as_owner test -f "$CANDIDATE/$tool" || ! as_owner test -x "$CANDIDATE/$tool" ||
+     as_owner test -L "$CANDIDATE/$tool"; then
+    echo "Paquete incompleto o inválido." >&2
+    exit 1
+  fi
+done
+version_output="$(as_owner "$CANDIDATE/videocloub" --version)"
+if ! grep -Fxq "  version: $VER_NO_V" <<< "$version_output"; then
+  echo "La versión del binario no coincide con la descarga." >&2
+  exit 1
 fi
+
+if [[ "$UPDATE_ONLY" == yes ]]; then
+  unit_args=()
+  if [[ -e "$UNIT_PATH" ]]; then
+    state="$(as_owner systemctl "--$INSTALL_SCOPE" show "$UNIT" -p ActiveState --value)"
+    case "$state" in
+      active) unit_args=(--unit "$UNIT") ;;
+      inactive) ;;
+      *) echo "Revisa el estado de $UNIT antes de actualizar." >&2; exit 1 ;;
+    esac
+  fi
+  # Durante el intercambio el temporal puede contener el programa anterior.
+  # Si el proceso se interrumpe, conservarlo para la recuperación.
+  recovery="$STAGE"
+  candidate_id="$(as_owner stat -c '%d:%i' "$CANDIDATE")"
+  STAGE=""
+  if ! as_owner "$CANDIDATE/videocloub" update --install-staged "--$INSTALL_SCOPE" "${unit_args[@]}"; then
+    if [[ "$(as_owner stat -c '%d:%i' "$CANDIDATE")" == "$candidate_id" ]]; then
+      STAGE="$recovery"
+      echo "Falló la actualización. Se conserva el programa anterior. Comprueba el servicio." >&2
+    else
+      echo "Revisa $INSTALL_DIR y la copia en $recovery antes de reintentar." >&2
+    fi
+    exit 1
+  fi
+  STAGE="$recovery"
+  prepare_libraries_firewall
+  if (( ${#unit_args[@]} )); then
+    echo "VideoCloub $VERSION activo y verificado en $UNIT."
+  else
+    echo "VideoCloub $VERSION instalado. Abre de nuevo la aplicación para usarlo."
+  fi
+  exit 0
+fi
+
+as_owner mv -T -- "$CANDIDATE" "$INSTALL_DIR"
+as_owner ln -s -- "$INSTALL_DIR/videocloub" "$BIN_LINK"
 
 if [[ -n "$LAN_ARGS" && "$INSTALL_SCOPE" == user ]]; then
   "$BIN_LINK" hogar --prepare --lan "$LAN_CIDR" >/dev/null
@@ -727,6 +940,7 @@ if [[ "$ENABLE_SYSTEMD" == "yes" ]]; then
         prepare_media || echo "No se pudieron preparar las carpetas. Puedes elegir otras al entrar." >&2
       fi
 
+      media_write_paths
       echo "-> Configurando servicio systemd de sistema (${UNIT_PATH})..."
       cat <<EOF | run_as_root tee "$UNIT_PATH" >/dev/null
 [Unit]
@@ -745,7 +959,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=${DATA_DIR}
+ReadWritePaths=${DATA_DIR}${MEDIA_WRITE_PATHS}
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 Environment=HOME=${DATA_DIR}
 
@@ -810,6 +1024,8 @@ if [[ "$INSTALL_APP_MENU" == "yes" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+prepare_libraries_firewall
+
 # Regla de cortafuegos UFW opcional
 # ---------------------------------------------------------------------------
 if [[ "${CONFIGURE_UFW:-no}" == "yes" ]]; then
