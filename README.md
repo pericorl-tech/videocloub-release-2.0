@@ -24,11 +24,11 @@ Para una instalación en `~/.local/opt/videocloub-2`, sustituye `--system` por `
 
 [Guía de instalación](https://videocloub.com/docs/instalacion/) · [Manual de usuario](https://videocloub.com/docs/manual/) · [Reproductor web](https://app.videocloub.com/)
 
-La versión 2.0.3 del Core está disponible para Linux x64 y ARM64. Para Windows x64 se mantiene la [versión 2.0.2](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.2).
+**Windows x64.** El instalador y el ZIP se han probado únicamente con Wine en Linux. Se han comprobado el arranque en una ruta con espacios, la instalación y la desinstalación. Queda pendiente el primer arranque en Windows nativo. El instalador no lleva firma Authenticode. Comprueba su SHA-256 antes de ejecutarlo.
 
 ## Elige tu equipo
 
-- **Windows x64 · 2.0.2** · [Instalador](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.2/VideoCloub-Setup-2.0.2-windows-amd64.exe) o [ZIP portátil](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.2/videocloub-2.0.2-windows-amd64.zip). El instalador carece de firma Authenticode. Comprueba el SHA-256 antes de ejecutarlo. · [SHA-256 de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.2/SHA256SUMS.txt)
+- **Windows x64** · [Instalador](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/VideoCloub-Setup-2.0.3-windows-amd64.exe) o [ZIP portátil](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/videocloub-2.0.3-windows-amd64.zip). El instalador carece de firma Authenticode. Comprueba el SHA-256 antes de ejecutarlo.
 - **Linux** · [Instalador de usuario o sistema](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/install-linux.sh), [x64](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/videocloub-2.0.3-linux-amd64.tar.gz) y [ARM64](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/videocloub-2.0.3-linux-arm64.tar.gz).
 - **Bajas y mantenimiento** · [Cómo desinstalar](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/DESINSTALAR-VIDEO-CLOUB.md) y [desinstalador Linux](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/uninstall-linux.sh).
 

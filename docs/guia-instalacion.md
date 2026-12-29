@@ -8,24 +8,22 @@ Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 6
 
 - En Linux el asistente ofrece instalar FFmpeg y FFprobe si faltan. En Windows o al extraer Core manualmente, comprueba que `ffmpeg -version` y `ffprobe -version` funcionan antes de empezar.
 - Reserva el puerto local `18765` para Core. Para vincular Android con otro puerto, usa el QR de la instalación.
-- En Linux, descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.3](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.3). Si una suma difiere, interrumpe la instalación.
+- Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.3](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.3). Si una suma difiere, interrumpe la instalación.
 - Esta guía parte de una instalación nueva. Conserva tus archivos y las copias anteriores por separado.
 
 ## Windows x64
 
-La descarga de Windows sigue en **2.0.2**. Verifica los archivos con las [sumas de Windows 2.0.2](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.2/SHA256SUMS.txt).
+La versión 2.0.3 para Windows se ha probado únicamente con Wine en Linux. Queda pendiente el primer arranque en Windows nativo. El instalador de Windows corrige el arranque en carpetas con espacios. Si apareció `ERR_CONNECTION_REFUSED`, cierra VideoCloub e instala la corrección en la misma carpeta.
 
-El instalador de Windows corrige el arranque en carpetas con espacios. Si apareció `ERR_CONNECTION_REFUSED`, cierra VideoCloub e instala la corrección en la misma carpeta.
-
-1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.2/VideoCloub-Setup-2.0.2-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
+1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/VideoCloub-Setup-2.0.3-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
 2. Compara los 64 caracteres del resultado con la fila del mismo nombre en `SHA256SUMS.txt`. El instalador carece de firma Authenticode y Windows puede mostrar un aviso de editor desconocido.
 3. Ejecuta el instalador y abre VideoCloub 2 desde Inicio. Comprueba el [panel local](http://127.0.0.1:18765/).
 
 ```powershell
-Get-FileHash .\VideoCloub-Setup-2.0.2-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\VideoCloub-Setup-2.0.3-windows-amd64.exe -Algorithm SHA256
 ```
 
-Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.2/videocloub-2.0.2-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
+Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/videocloub-2.0.3-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
 
 ## Linux x64 y ARM64
 
