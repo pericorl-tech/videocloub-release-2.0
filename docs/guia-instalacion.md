@@ -1,4 +1,4 @@
-# Instalar VideoCloub 2.0.3
+# Instalar VideoCloub 2.0.4
 
 Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 64 bits que tenga acceso a los vídeos. Para entrar en una biblioteca existente basta con [Web](https://app.videocloub.com/) o la [APK para Android](https://videocloub.com/docs/manual/#5-instalar-la-apk-de-android).
 
@@ -8,22 +8,24 @@ Para crear una biblioteca instala **Core** en un equipo Windows x64 o Linux de 6
 
 - En Linux el asistente ofrece instalar FFmpeg y FFprobe si faltan. En Windows o al extraer Core manualmente, comprueba que `ffmpeg -version` y `ffprobe -version` funcionan antes de empezar.
 - Reserva el puerto local `18765` para Core. Para vincular Android con otro puerto, usa el QR de la instalación.
-- Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.3](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.3). Si una suma difiere, interrumpe la instalación.
+- Descarga el paquete y `SHA256SUMS.txt` de la [publicación de Core 2.0.4](https://github.com/pericorl-tech/videocloub-release-2.0/releases/tag/v2.0.4). Si una suma difiere, interrumpe la instalación.
 - Esta guía parte de una instalación nueva. Conserva tus archivos y las copias anteriores por separado.
 
 ## Windows x64
 
-La versión 2.0.3 para Windows se ha probado únicamente con Wine en Linux. Queda pendiente el primer arranque en Windows nativo. El instalador de Windows corrige el arranque en carpetas con espacios. Si apareció `ERR_CONNECTION_REFUSED`, cierra VideoCloub e instala la corrección en la misma carpeta.
+Para actualizar desde 2.0.3, cierra VideoCloub e instala la nueva versión con la misma cuenta y en la misma carpeta. Conserva la carpeta de datos. El instalador se ha probado en Windows 11.
 
-1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/VideoCloub-Setup-2.0.3-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
+Si creaste el hogar predeterminado como administrador y aparece un error de permisos, abre VideoCloub una vez como administrador con esa misma cuenta. Después ciérralo y vuelve a abrirlo normalmente. La reparación automática respeta los permisos personalizados.
+
+1. Guarda el [instalador de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.4/VideoCloub-Setup-2.0.4-windows-amd64.exe) en Descargas. Desde esa carpeta abre PowerShell y ejecuta el comando siguiente.
 2. Compara los 64 caracteres del resultado con la fila del mismo nombre en `SHA256SUMS.txt`. El instalador carece de firma Authenticode y Windows puede mostrar un aviso de editor desconocido.
 3. Ejecuta el instalador y abre VideoCloub 2 desde Inicio. Comprueba el [panel local](http://127.0.0.1:18765/).
 
 ```powershell
-Get-FileHash .\VideoCloub-Setup-2.0.3-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\VideoCloub-Setup-2.0.4-windows-amd64.exe -Algorithm SHA256
 ```
 
-Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/videocloub-2.0.3-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
+Para la versión portátil, comprueba el [ZIP de Windows](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.4/videocloub-2.0.4-windows-amd64.zip) de la misma forma. Extrae todo en una carpeta propia. Conserva juntos `videocloub.exe`, el motor `vc-direct.exe` y `_internal`. En esa carpeta ejecuta `.\videocloub.exe hogar` y deja abierta la terminal.
 
 ## Linux x64 y ARM64
 
@@ -31,10 +33,10 @@ En Debian, Ubuntu y Raspberry Pi OS de 64 bits, usa el asistente de Linux. Neces
 
 ### 1. Descargar y verificar
 
-Guarda [install-linux.sh](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/install-linux.sh) y [SHA256SUMS.txt](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3/SHA256SUMS.txt) juntos en una carpeta vacía. Si falta `curl`, usa el navegador o copia ambos archivos desde otro equipo. Si ya tienes `curl`, puedes descargarlos desde la terminal.
+Guarda [install-linux.sh](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.4/install-linux.sh) y [SHA256SUMS.txt](https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.4/SHA256SUMS.txt) juntos en una carpeta vacía. Si falta `curl`, usa el navegador o copia ambos archivos desde otro equipo. Si ya tienes `curl`, puedes descargarlos desde la terminal.
 
 ```bash
-base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.3
+base=https://github.com/pericorl-tech/videocloub-release-2.0/releases/download/v2.0.4
 curl -fLO "$base/install-linux.sh"
 curl -fLO "$base/SHA256SUMS.txt"
 ```
@@ -50,7 +52,7 @@ grep '  install-linux.sh$' SHA256SUMS.txt | sha256sum -c -
 Para una Raspberry Pi o un servidor doméstico ejecuta el siguiente comando. Conserva el puerto 18765. Elige HTTPS si quieres entrar desde otro dispositivo de casa y acepta el inicio automático con systemd.
 
 ```bash
-bash install-linux.sh --version v2.0.3 --system --server
+bash install-linux.sh --version v2.0.4 --system --server
 ```
 
 Para instalar solo en tu cuenta sustituye `--system` por `--user`. Para escritorio usa `--desktop` en lugar de `--server`. Si quieres consultar el plan sin modificar el equipo, añade `--check` y, para incluir HTTPS, `--host 0.0.0.0`.
@@ -139,9 +141,9 @@ La copia de identidad cifra las cuentas, la identidad y los certificados. Guarda
 
 ## Actualizar o desinstalar
 
-### De Linux 2.0.2 a 2.0.3
+### De Linux 2.0.2 o 2.0.3 a 2.0.4
 
-Haz una copia de seguridad antes de empezar. Si el actualizador anterior rechaza la carpeta del programa por contener `vc-direct`, conserva ese archivo. Descarga el instalador de **2.0.3** y sus sumas en una carpeta nueva, como se indica en el apartado de Linux. Para un servidor instalado en `/opt/videocloub-2` ejecuta
+Haz una copia de seguridad antes de empezar. Si el actualizador anterior rechaza la carpeta del programa por contener `vc-direct`, conserva ese archivo. Descarga el instalador de **2.0.4** y sus sumas en una carpeta nueva, como se indica en el apartado de Linux. Para un servidor instalado en `/opt/videocloub-2` ejecuta
 
 ```bash
 grep -F '  install-linux.sh' SHA256SUMS.txt | sha256sum -c - &&

@@ -1,4 +1,4 @@
-# Manual de usuario de VideoCloub 2.0.3
+# Manual de usuario de VideoCloub 2.0.4
 
 VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los archivos y guarda el progreso. **Web** y **Android** te permiten verlos desde otro dispositivo mientras Core está encendido.
 
@@ -101,7 +101,7 @@ Comprueba en **Ajustes** el espacio disponible, los discos montados y el acceso 
 
 Desde un perfil adulto en casa, entra en **Ajustes → Plugins**. Selecciona un paquete `.vcp` o `.zip` del [catálogo oficial](https://videocloub.com/plugins/) o de un desarrollador de confianza. En **Instalar plugin** se muestran el firmante y los permisos. En la primera instalación de un plugin de terceros con firma válida, la confianza y los permisos disponibles aparecen marcados. Compara la huella con la del desarrollador, desmarca los opcionales que quieras excluir y pulsa **Aceptar, instalar y activar**.
 
-La confianza se limita a ese plugin y esa clave. Si cambia el firmante, revisa las dos huellas antes de autorizar el cambio. Los paquetes sin firma siguen en modo restringido. [Interconexión de Bibliotecas](https://videocloub.com/docs/interconexion-bibliotecas/) utiliza un servicio que Core 2.0.3 gestiona desde el panel. En Linux con UFW, el panel puede comprobar y configurar los dos puertos de la red local si se ha habilitado el asistente del instalador.
+La confianza se limita a ese plugin y esa clave. Si cambia el firmante, revisa las dos huellas antes de autorizar el cambio. Los paquetes sin firma siguen en modo restringido. [Interconexión de Bibliotecas](https://videocloub.com/docs/interconexion-bibliotecas/) utiliza un servicio que puedes gestionar desde el panel a partir de Core 2.0.3. En Linux con UFW, el panel puede comprobar y configurar los dos puertos de la red local si se ha habilitado el asistente del instalador.
 
 ### Gemini Decision para muchas consultas
 
