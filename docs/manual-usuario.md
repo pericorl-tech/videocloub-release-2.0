@@ -1,8 +1,6 @@
-# Manual de usuario de VideoCloub 2.0.4-1
+# Manual de usuario de VideoCloub 2.0.5
 
 VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los archivos y guarda el progreso. **Web** y **Android** te permiten verlos desde otro dispositivo mientras Core está encendido.
-
-Si la imagen de un AVI local avanza a tirones mientras el audio sigue bien, actualiza Core a 2.0.4-1 y vuelve a abrir el vídeo. El servidor corrige el orden de los fotogramas en los AVI H.264 compatibles sin convertir el archivo ni cambiar la aplicación del móvil.
 
 ## 1. Por dónde empezar
 
@@ -30,6 +28,10 @@ Cuando copies más archivos, usa **Actualizar biblioteca** y elige **Buscar víd
 
 ## 3. Buscar y reproducir
 
+Si un AVI local contiene vídeo H.264 progresivo con fotogramas B sin marcas de presentación, Core ajusta los tiempos de reproducción al enviarlo por HLS. El vídeo se copia sin recodificar y se conserva el archivo original.
+
+Con complementos compatibles, las sesiones autorizadas pueden gestionar descargas manuales. En el panel de Core y en el reproductor web, VideoCloub pide permiso antes de cargar el reproductor de OK.ru. Esta opción no está disponible en la APK 19. Si aceptas, OK.ru recibirá tu dirección IP y podrá usar cookies.
+
 1. Elige tu perfil. Busca por título en la biblioteca o entra en **Descubrir**. Abre la ficha y, para una serie, elige temporada y episodio.
 2. Si hay varias fuentes, elige la versión que quieres ver. Pulsa **Reproducir**. Prueba a pausar y a avanzar con la barra de tiempo.
 3. Abre el engranaje para elegir la pista de audio y los subtítulos. Al cambiar de idioma se conserva la posición. Si falta un idioma, prueba otra versión del título. En pantalla táctil toca el vídeo para mostrar los controles.
@@ -39,11 +41,15 @@ Cuando copies más archivos, usa **Actualizar biblioteca** y elige **Buscar víd
 
 Durante la reproducción, abre el engranaje y elige **Al cambiar de aplicación → Seguir en ventana flotante**. Android debe permitir la imagen en imagen. El vídeo seguirá consumiendo datos. Al cambiar entre wifi y datos móviles puede haber una pausa mientras se recupera la conexión.
 
+Al cambiar entre wifi y datos, la APK intenta aprovechar el vídeo ya cargado mientras verifica el perfil y el permiso exterior. Si el servidor convierte el audio o el vídeo, el reproductor puede tardar unos segundos en reanudarlo. Al cambiar de red en pausa, pulsa reproducir cuando quieras continuar.
+
 ### Pantalla grande
 
 En la red doméstica revisa **Ajustes → TV y dispositivos**. Si usas DLNA, activa la función y busca el servidor desde el menú multimedia del televisor. El televisor y el servidor deben poder comunicarse entre sí. La compatibilidad con códecs, subtítulos y pistas depende del reproductor del televisor.
 
 > Antes de activar DLNA en una red compartida, comprueba qué títulos muestra el televisor. Usa un perfil infantil en la aplicación cuando necesites aplicar sus filtros de edad.
+
+En Linux, el servicio opcional `deploy/optional/msx_tv.py` requiere Python 3, el servidor de TV activo y direcciones reservadas en la misma red. Desde la raíz del paquete ejecuta `python3 -IB deploy/optional/msx_tv.py IP_SERVIDOR IP_TV MAC_TV` con los datos de tu red. En Media Station X abre **Settings → Start Parameter → Setup** y escribe la dirección del servidor seguida de `:18766`. El tráfico y el PIN viajan sin cifrar. Úsalo solo en tu red doméstica de confianza y mantén ese puerto cerrado al exterior.
 
 ## 4. Activar el acceso por perfil
 
@@ -61,9 +67,9 @@ Si activas los perfiles después de configurar el acceso o cambias el tipo de pe
 
 ## 5. Instalar la APK de Android
 
-La aplicación **VideoCloub 2.0.3**, compilación **17**, requiere Android 9 o posterior con arquitectura `arm64-v8a` o `x86_64`. Actualiza Android System WebView antes de empezar.
+La aplicación **VideoCloub 2.0.5**, compilación **19**, requiere Android 9 o posterior con arquitectura `arm64-v8a` o `x86_64`. Actualiza Android System WebView antes de empezar.
 
-Si ya tienes VideoCloub, conecta con tu Core y deja la aplicación en primer plano sin reproducir vídeo. Si las actualizaciones están activadas y la red está permitida, se descargará la APK firmada. Android puede pedir autorización para instalar desde VideoCloub. Si la aplicación se cierra, vuelve a abrirla. La versión aparece en los ajustes de Android como **2.0.3 (17)**. Conserva los datos de la aplicación para mantener tu sesión.
+Si ya tienes VideoCloub, conecta con tu Core y deja la aplicación en primer plano sin reproducir vídeo. Si las actualizaciones están activadas y la red está permitida, se descargará la APK firmada. Android puede pedir autorización para instalar desde VideoCloub. Si la aplicación se cierra, vuelve a abrirla. La versión aparece en los ajustes de Android como **2.0.5 (19)**. Conserva los datos de la aplicación para mantener tu sesión.
 
 Para instalarla manualmente sigue estos pasos.
 
@@ -100,6 +106,8 @@ Antes de actualizar, guarda una copia de la biblioteca y los ajustes desde el pa
 ### Almacenamiento y plugins
 
 Comprueba en **Ajustes** el espacio disponible, los discos montados y el acceso a tus fuentes. Antes de desconectar un disco, detén cualquier reproducción que dependa de él. Guarda por separado las claves y credenciales de los proveedores que utilices.
+
+En el equipo que conserva los originales, abre **Almacenamiento → Integridad de Google Drive → Comprobar integridad**. Si falta un vídeo o una parte y el original coincide, pulsa **Volver a subir → Subir y conservar copia**. Al terminar, vuelve a comprobar la biblioteca. La limpieza automática respetará el original reparado.
 
 Desde un perfil adulto en casa, entra en **Ajustes → Plugins**. Selecciona un paquete `.vcp` o `.zip` del [catálogo oficial](https://videocloub.com/plugins/) o de un desarrollador de confianza. En **Instalar plugin** se muestran el firmante y los permisos. En la primera instalación de un plugin de terceros con firma válida, la confianza y los permisos disponibles aparecen marcados. Compara la huella con la del desarrollador, desmarca los opcionales que quieras excluir y pulsa **Aceptar, instalar y activar**.
 
