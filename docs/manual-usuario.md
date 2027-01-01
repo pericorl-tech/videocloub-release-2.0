@@ -30,7 +30,7 @@ Cuando copies más archivos, usa **Actualizar biblioteca** y elige **Buscar víd
 
 Si un AVI local contiene vídeo H.264 progresivo con fotogramas B sin marcas de presentación, Core ajusta los tiempos de reproducción al enviarlo por HLS. El vídeo se copia sin recodificar y se conserva el archivo original.
 
-Con complementos compatibles, las sesiones autorizadas pueden gestionar descargas manuales. Antes de abrir un vídeo externo, VideoCloub te pide permiso para cargar el reproductor de OK.ru. Si aceptas, OK.ru recibirá tu dirección IP y podrá usar cookies.
+Con complementos compatibles, las sesiones autorizadas pueden gestionar descargas manuales. En el panel de Core y en el reproductor web, VideoCloub pide permiso antes de cargar el reproductor de OK.ru. Esta opción no está disponible en la APK 19. Si aceptas, OK.ru recibirá tu dirección IP y podrá usar cookies.
 
 1. Elige tu perfil. Busca por título en la biblioteca o entra en **Descubrir**. Abre la ficha y, para una serie, elige temporada y episodio.
 2. Si hay varias fuentes, elige la versión que quieres ver. Pulsa **Reproducir**. Prueba a pausar y a avanzar con la barra de tiempo.

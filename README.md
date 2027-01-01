@@ -7,7 +7,7 @@ El servidor organiza tus películas y series en casa. VideoCloub 2.0 incorpora c
 ## Novedades de Core 2.0.5
 
 - Se conserva la corrección de 2.0.4-1 para los tirones de imagen en AVI locales con vídeo H.264 progresivo y fotogramas B sin marcas de presentación. Core ajusta los tiempos de los segmentos HLS sin recodificar el vídeo y deja intacto el archivo original.
-- Con complementos compatibles, las sesiones autorizadas pueden gestionar descargas manuales. Antes de abrir un vídeo externo, VideoCloub te pide permiso para cargar el reproductor de OK.ru. Si aceptas, OK.ru recibirá tu dirección IP y podrá usar cookies.
+- Con complementos compatibles, las sesiones autorizadas pueden gestionar descargas manuales. En el panel de Core y en el reproductor web, VideoCloub pide permiso antes de cargar el reproductor de OK.ru. Esta opción no está disponible en la APK 19. Si aceptas, OK.ru recibirá tu dirección IP y podrá usar cookies.
 - En **Almacenamiento → Integridad de Google Drive** puedes comprobar los vídeos y reponer las partes ausentes si conservas el original. Tras una reparación, la copia local queda protegida de la limpieza automática.
 - Los paquetes de Linux incluyen el servicio opcional para Media Station X en **deploy/optional/msx_tv.py**. Úsalo solo en una red doméstica de confianza. El tráfico y el PIN de TV viajan sin cifrar. Mantén el puerto 18766 cerrado al exterior.
 - El instalador incluye la APK 19 firmada. Android aprovecha el vídeo ya cargado durante los cambios de red y comprueba el perfil antes de pedir más datos.
