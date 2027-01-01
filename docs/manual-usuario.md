@@ -1,6 +1,8 @@
-# Manual de usuario de VideoCloub 2.0.4
+# Manual de usuario de VideoCloub 2.0.4-1
 
 VideoCloub reproduce los vídeos de tu propio equipo. **Core** organiza los archivos y guarda el progreso. **Web** y **Android** te permiten verlos desde otro dispositivo mientras Core está encendido.
+
+Si la imagen de un AVI local avanza a tirones mientras el audio sigue bien, actualiza Core a 2.0.4-1 y vuelve a abrir el vídeo. El servidor corrige el orden de los fotogramas en los AVI H.264 compatibles sin convertir el archivo ni cambiar la aplicación del móvil.
 
 ## 1. Por dónde empezar
 
